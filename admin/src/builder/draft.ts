@@ -1,4 +1,12 @@
-import type { LayoutField, LocalizedText, Tour, TourStep } from '../runtime/types';
+import type {
+  ContentTypeInfo,
+  LayoutField,
+  LocalizedText,
+  ScenarioStep,
+  StepLocation,
+  Tour,
+  TourStep,
+} from '../runtime/types';
 import type { BuilderSchema, ContentTypeDraft, SchemaAttribute, TourDraft } from './types';
 
 /** Languages offered in the builder in addition to those a tour already has. */
@@ -19,13 +27,82 @@ export const emptyTour = (contentType = ''): ContentTypeDraft => ({
   steps: [],
 });
 
-export const emptyStep = (steps: TourStep[]): TourStep => {
+/** A new step with a free ID; steps of a use case tour also get a location. */
+export const emptyStep = (steps: TourStep[], location?: StepLocation): TourStep | ScenarioStep => {
   const ids = new Set(steps.map((step) => step.id));
   let number = steps.length + 1;
   while (ids.has(`step-${number}`)) {
     number += 1;
   }
-  return { id: `step-${number}`, target: { type: 'none' }, title: {}, body: {} };
+  const step: TourStep = { id: `step-${number}`, target: { type: 'none' }, title: {}, body: {} };
+  return location ? { ...step, location } : step;
+};
+
+const plainStep = ({ id, target, title, body, placement }: TourStep): TourStep => ({
+  id,
+  target,
+  title,
+  body,
+  ...(placement ? { placement } : {}),
+});
+
+/**
+ * Turns a draft into the other kind, keeping texts and steps: a use case tour starts with all
+ * steps in the edit view of the former content type, a content type tour takes the content type
+ * of the first step.
+ */
+export const changeKind = (
+  draft: TourDraft,
+  kind: TourDraft['kind'],
+  fallbackContentType: string
+): TourDraft => {
+  if (draft.kind === kind) {
+    return draft;
+  }
+  const {
+    formatVersion,
+    $schema,
+    id,
+    version,
+    title,
+    summary,
+    category,
+    position,
+    enabled,
+    roles,
+  } = draft;
+  const common = {
+    formatVersion,
+    $schema,
+    id,
+    version,
+    title,
+    summary,
+    category,
+    position,
+    enabled,
+    roles,
+  };
+  if (draft.kind === 'contentType') {
+    const location: StepLocation = {
+      view: 'edit',
+      contentType: draft.contentType || fallbackContentType,
+    };
+    return {
+      ...common,
+      kind: 'scenario',
+      steps: draft.steps.map((step) => ({ ...plainStep(step), location })),
+    };
+  }
+  return {
+    ...common,
+    kind: 'contentType',
+    contentType: draft.steps[0]?.location.contentType ?? fallbackContentType,
+    autoStart: false,
+    autoFields: true,
+    ignoredFields: [],
+    steps: draft.steps.map(plainStep),
+  };
 };
 
 /** Swaps an item with its neighbour; keeps the list when the move would leave it. */
@@ -122,14 +199,25 @@ export const toPayload = (draft: TourDraft) => {
   };
 };
 
-/** The draft as the runtime runs it, for a preview without saving. */
-export const toPreviewTour = (draft: TourDraft): Tour => {
+/** The draft as the runtime runs it, unsaved; use case tours also need their content types. */
+export const toPreviewTour = (draft: TourDraft, schema: BuilderSchema): Tour => {
   const {
     $schema: _schema,
     formatVersion: _formatVersion,
     ...tour
   } = JSON.parse(JSON.stringify(toPayload(draft))) as TourDraft;
-  return tour;
+  const uids =
+    tour.kind === 'contentType'
+      ? [tour.contentType]
+      : [...new Set(tour.steps.map((step) => step.location.contentType))];
+  const contentTypes: Record<string, ContentTypeInfo> = {};
+  for (const uid of uids) {
+    const model = schema.contentTypes.find((candidate) => candidate.uid === uid);
+    if (model) {
+      contentTypes[uid] = { kind: model.kind, displayName: model.displayName, canCreate: true };
+    }
+  }
+  return { ...tour, contentTypes };
 };
 
 const stepIdFor = (field: string, taken: Set<string>) => {

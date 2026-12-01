@@ -24,14 +24,17 @@ import { useNavigate } from 'react-router-dom';
 
 import { editViewPath } from '../runtime/navigation';
 import { setPreviewTour } from '../runtime/pending';
+import { locationPath, writeScenario } from '../runtime/scenario';
 import { localize } from '../runtime/text';
-import type { TourStep } from '../runtime/types';
+import type { ScenarioStep, StepLocation, TourStep } from '../runtime/types';
 import { useEditLayoutFields } from '../strapi/unstable';
 import { getTranslation } from '../utils/getTranslation';
 import { deleteTour, errorMessagesOf, saveTour } from './api';
 import {
+  changeKind,
   emptyStep,
   emptyTour,
+  type FieldOption,
   fieldOptions,
   languagesOf,
   moveItem,
@@ -99,6 +102,11 @@ interface TourEditorProps {
   onDeleted: (id: string) => void;
 }
 
+type AnyStep = TourStep | ScenarioStep;
+type CommonPatch = Partial<
+  Pick<TourDraft, 'id' | 'version' | 'title' | 'summary' | 'category' | 'position' | 'enabled'>
+> & { roles?: string[] };
+
 export const TourEditor = ({
   tourId,
   overview,
@@ -115,14 +123,21 @@ export const TourEditor = ({
   const { toggleNotification } = useNotification();
 
   const isNew = tourId === undefined;
-  const existing = overview.tours.find(
-    (tour): tour is ContentTypeDraft => tour.id === tourId && tour.kind === 'contentType'
-  );
-  const [draft, setDraft] = useState<ContentTypeDraft>(() =>
-    existing ? structuredClone(existing) : emptyTour(schema.contentTypes[0]?.uid)
+  const existing = overview.tours.find((tour) => tour.id === tourId);
+  const firstContentType = schema.contentTypes[0]?.uid ?? '';
+  const [draft, setDraft] = useState<TourDraft>(() =>
+    existing ? structuredClone(existing) : emptyTour(firstContentType)
   );
   const [failure, setFailure] = useState<{ title: string; messages: string[] }>();
   const [saving, setSaving] = useState(false);
+
+  const update = (patch: CommonPatch) => setDraft((current) => ({ ...current, ...patch }));
+  const updateContentTypeTour = (patch: Partial<ContentTypeDraft>) =>
+    setDraft((current) => (current.kind === 'contentType' ? { ...current, ...patch } : current));
+  // Steps keep their shape: plain steps in a content type tour, steps with location in a use case.
+  const updateSteps = (change: (steps: AnyStep[]) => AnyStep[]) =>
+    setDraft((current) => ({ ...current, steps: change(current.steps) }) as TourDraft);
+
   // Stable React keys for steps: IDs change while typing, indexes change when steps move.
   const keyCounter = useRef(0);
   const nextKey = () => {
@@ -131,30 +146,48 @@ export const TourEditor = ({
   };
   const [stepKeys, setStepKeys] = useState<string[]>(() => draft.steps.map(() => nextKey()));
   const moveStep = (index: number, offset: -1 | 1) => {
-    update({ steps: moveItem(draft.steps, index, offset) });
+    updateSteps((steps) => moveItem(steps, index, offset));
     setStepKeys((keys) => moveItem(keys, index, offset));
   };
   const removeStep = (index: number) => {
-    update({ steps: draft.steps.filter((_step, position) => position !== index) });
+    updateSteps((steps) => steps.filter((_step, position) => position !== index));
     setStepKeys((keys) => keys.filter((_key, position) => position !== index));
   };
-  const addSteps = (steps: TourStep[]) => {
-    update({ steps: [...draft.steps, ...steps] });
+  const addSteps = (steps: AnyStep[]) => {
+    updateSteps((current) => [...current, ...steps]);
     setStepKeys((keys) => [...keys, ...steps.map(() => nextKey())]);
   };
-  const addStep = () => addSteps([emptyStep(draft.steps)]);
+  const addStep = () => {
+    const location: StepLocation | undefined =
+      draft.kind === 'scenario'
+        ? (draft.steps.at(-1)?.location ?? { view: 'edit', contentType: firstContentType })
+        : undefined;
+    addSteps([emptyStep(draft.steps, location)]);
+  };
 
   const canSave = overview.editable && (isNew ? permissions.canCreate : permissions.canUpdate);
   const canDelete = overview.editable && !isNew && permissions.canDelete;
   const readOnly = !canSave;
   const languages = useMemo(() => languagesOf(draft), [draft]);
-  const fields = useMemo(
-    () => fieldOptions(schema, draft.contentType),
-    [schema, draft.contentType]
-  );
+  const fieldsFor = useMemo(() => {
+    const cache = new Map<string, FieldOption[]>();
+    return (contentType: string) => {
+      const known = cache.get(contentType);
+      if (known) {
+        return known;
+      }
+      const options = fieldOptions(schema, contentType);
+      cache.set(contentType, options);
+      return options;
+    };
+  }, [schema]);
+  // Codes in the file that no role has (anymore) stay selectable, so saving keeps them.
+  const roleOptions = useMemo(() => {
+    const known = new Set(schema.roles.map((role) => role.code));
+    const unknown = (draft.roles ?? []).filter((code) => !known.has(code));
+    return [...schema.roles, ...unknown.map((code) => ({ code, name: code }))];
+  }, [schema.roles, draft.roles]);
   const fileProblems = overview.problems.filter((problem) => problem.file === `${tourId}.json`);
-  const update = (patch: Partial<ContentTypeDraft>) =>
-    setDraft((current) => ({ ...current, ...patch }));
 
   if (!isNew && !existing) {
     return (
@@ -202,10 +235,17 @@ export const TourEditor = ({
     }
   };
 
+  const canPreview = draft.kind === 'scenario' ? draft.steps.length > 0 : draft.contentType !== '';
   const preview = () => {
-    const kind = schema.contentTypes.find((model) => model.uid === draft.contentType)?.kind;
-    setPreviewTour(toPreviewTour(draft));
-    navigate(editViewPath(draft.contentType, kind));
+    const tour = toPreviewTour(draft, schema);
+    if (tour.kind === 'scenario') {
+      const first = tour.steps[0].location;
+      writeScenario({ tourId: tour.id || 'preview', segment: 0, resume: true, preview: tour });
+      navigate(locationPath(first, tour.contentTypes?.[first.contentType]));
+      return;
+    }
+    setPreviewTour(tour);
+    navigate(editViewPath(tour.contentType, tour.contentTypes?.[tour.contentType]?.kind));
   };
 
   const title = isNew
@@ -234,7 +274,7 @@ export const TourEditor = ({
             <Button
               variant="secondary"
               startIcon={<Eye />}
-              disabled={!draft.contentType}
+              disabled={!canPreview}
               onClick={preview}
             >
               {t('builder.preview', 'Preview')}
@@ -314,23 +354,87 @@ export const TourEditor = ({
                   </Field.Root>
                 </Grid.Item>
                 <Grid.Item col={6} xs={12} direction="column" alignItems="stretch">
-                  <Field.Root>
-                    <Field.Label>{t('builder.field.contentType', 'Content type')}</Field.Label>
+                  <Field.Root
+                    hint={
+                      draft.kind === 'scenario'
+                        ? t(
+                            'builder.kind.scenarioHint',
+                            'Leads through several views, for example from a list to an edit view. Editors start it on the page “Guided Tours”.'
+                          )
+                        : t(
+                            'builder.kind.contentTypeHint',
+                            'Explains the edit view of one content type, in its Guide panel.'
+                          )
+                    }
+                  >
+                    <Field.Label>{t('builder.field.kind', 'Kind')}</Field.Label>
                     <SingleSelect
-                      value={draft.contentType}
+                      value={draft.kind}
                       disabled={readOnly}
                       onChange={(value: string | number) =>
-                        update({ contentType: String(value), ignoredFields: [] })
+                        setDraft((current) =>
+                          changeKind(current, String(value) as TourDraft['kind'], firstContentType)
+                        )
                       }
                     >
-                      {schema.contentTypes.map((model) => (
-                        <SingleSelectOption key={model.uid} value={model.uid}>
-                          {model.displayName}
-                        </SingleSelectOption>
-                      ))}
+                      <SingleSelectOption value="contentType">
+                        {t('builder.kind.contentType', 'Content type tour')}
+                      </SingleSelectOption>
+                      <SingleSelectOption value="scenario">
+                        {t('builder.kind.scenario', 'Use case tour')}
+                      </SingleSelectOption>
                     </SingleSelect>
+                    <Field.Hint />
                   </Field.Root>
                 </Grid.Item>
+                {draft.kind === 'contentType' ? (
+                  <>
+                    <Grid.Item col={6} xs={12} direction="column" alignItems="stretch">
+                      <Field.Root>
+                        <Field.Label>{t('builder.field.contentType', 'Content type')}</Field.Label>
+                        <SingleSelect
+                          value={draft.contentType}
+                          disabled={readOnly}
+                          onChange={(value: string | number) =>
+                            updateContentTypeTour({
+                              contentType: String(value),
+                              ignoredFields: [],
+                            })
+                          }
+                        >
+                          {schema.contentTypes.map((model) => (
+                            <SingleSelectOption key={model.uid} value={model.uid}>
+                              {model.displayName}
+                            </SingleSelectOption>
+                          ))}
+                        </SingleSelect>
+                      </Field.Root>
+                    </Grid.Item>
+                    <Grid.Item col={6} xs={12} direction="column" alignItems="stretch">
+                      <Field.Root>
+                        <Field.Label>
+                          {t('builder.field.ignoredFields', 'Fields without automatic step')}
+                        </Field.Label>
+                        <MultiSelect
+                          value={draft.ignoredFields}
+                          disabled={readOnly || !draft.autoFields}
+                          withTags
+                          onChange={(value: string[]) =>
+                            updateContentTypeTour({ ignoredFields: value })
+                          }
+                        >
+                          {fieldsFor(draft.contentType)
+                            .filter((field) => !field.value.includes('.'))
+                            .map((field) => (
+                              <MultiSelectOption key={field.value} value={field.value}>
+                                {field.label}
+                              </MultiSelectOption>
+                            ))}
+                        </MultiSelect>
+                      </Field.Root>
+                    </Grid.Item>
+                  </>
+                ) : null}
                 <Grid.Item col={3} s={6} xs={12} direction="column" alignItems="stretch">
                   <Field.Root
                     hint={t(
@@ -361,24 +465,26 @@ export const TourEditor = ({
                   </Field.Root>
                 </Grid.Item>
                 <Grid.Item col={6} xs={12} direction="column" alignItems="stretch">
-                  <Field.Root>
-                    <Field.Label>
-                      {t('builder.field.ignoredFields', 'Fields without automatic step')}
-                    </Field.Label>
+                  <Field.Root
+                    hint={t(
+                      'builder.field.rolesHint',
+                      'Only these roles see the tour. Empty: every role that may read its content types.'
+                    )}
+                  >
+                    <Field.Label>{t('builder.field.roles', 'Roles')}</Field.Label>
                     <MultiSelect
-                      value={draft.ignoredFields}
-                      disabled={readOnly || !draft.autoFields}
+                      value={draft.roles ?? []}
+                      disabled={readOnly}
                       withTags
-                      onChange={(value: string[]) => update({ ignoredFields: value })}
+                      onChange={(value: string[]) => update({ roles: value })}
                     >
-                      {fields
-                        .filter((field) => !field.value.includes('.'))
-                        .map((field) => (
-                          <MultiSelectOption key={field.value} value={field.value}>
-                            {field.label}
-                          </MultiSelectOption>
-                        ))}
+                      {roleOptions.map((role) => (
+                        <MultiSelectOption key={role.code} value={role.code}>
+                          {role.name}
+                        </MultiSelectOption>
+                      ))}
                     </MultiSelect>
+                    <Field.Hint />
                   </Field.Root>
                 </Grid.Item>
               </Grid.Root>
@@ -390,23 +496,31 @@ export const TourEditor = ({
                 >
                   {t('builder.field.enabled', 'Visible to editors')}
                 </Checkbox>
-                <Checkbox
-                  checked={draft.autoStart}
-                  disabled={readOnly}
-                  onCheckedChange={(checked: boolean) => update({ autoStart: checked === true })}
-                >
-                  {t('builder.field.autoStart', 'Start automatically on the first visit')}
-                </Checkbox>
-                <Checkbox
-                  checked={draft.autoFields}
-                  disabled={readOnly}
-                  onCheckedChange={(checked: boolean) => update({ autoFields: checked === true })}
-                >
-                  {t(
-                    'builder.field.autoFields',
-                    'Explain fields without an own step with their label and description'
-                  )}
-                </Checkbox>
+                {draft.kind === 'contentType' ? (
+                  <>
+                    <Checkbox
+                      checked={draft.autoStart}
+                      disabled={readOnly}
+                      onCheckedChange={(checked: boolean) =>
+                        updateContentTypeTour({ autoStart: checked === true })
+                      }
+                    >
+                      {t('builder.field.autoStart', 'Start automatically on the first visit')}
+                    </Checkbox>
+                    <Checkbox
+                      checked={draft.autoFields}
+                      disabled={readOnly}
+                      onCheckedChange={(checked: boolean) =>
+                        updateContentTypeTour({ autoFields: checked === true })
+                      }
+                    >
+                      {t(
+                        'builder.field.autoFields',
+                        'Explain fields without an own step with their label and description'
+                      )}
+                    </Checkbox>
+                  </>
+                ) : null}
               </Flex>
               <LocalizedInput
                 label={t('builder.field.title', 'Title')}
@@ -437,21 +551,26 @@ export const TourEditor = ({
             <Typography tag="h2" variant="delta">
               {t('builder.section.steps', 'Steps')}
             </Typography>
-            {draft.steps.map((step, index) => (
+            {draft.steps.map((step: AnyStep, index) => (
               <StepEditor
                 key={stepKeys[index]}
                 step={step}
+                contentTypes={schema.contentTypes}
                 number={index + 1}
                 count={draft.steps.length}
                 languages={languages}
-                fields={fields}
+                fields={fieldsFor(
+                  'location' in step
+                    ? step.location.contentType
+                    : draft.kind === 'contentType'
+                      ? draft.contentType
+                      : ''
+                )}
                 disabled={readOnly}
                 onChange={(changed) =>
-                  update({
-                    steps: draft.steps.map((current, position) =>
-                      position === index ? changed : current
-                    ),
-                  })
+                  updateSteps((steps) =>
+                    steps.map((current, position) => (position === index ? changed : current))
+                  )
                 }
                 onMove={(offset) => moveStep(index, offset)}
                 onRemove={() => removeStep(index)}
@@ -462,7 +581,9 @@ export const TourEditor = ({
                 <Button variant="secondary" startIcon={<Plus />} onClick={addStep}>
                   {t('builder.step.add', 'Add step')}
                 </Button>
-                {draft.contentType ? <LayoutStepsButton draft={draft} onAdd={addSteps} /> : null}
+                {draft.kind === 'contentType' && draft.contentType ? (
+                  <LayoutStepsButton draft={draft} onAdd={addSteps} />
+                ) : null}
               </Flex>
             )}
           </Flex>

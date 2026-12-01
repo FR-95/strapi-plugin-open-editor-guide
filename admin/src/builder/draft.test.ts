@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  changeKind,
   emptyStep,
   emptyTour,
   fieldOptions,
@@ -32,6 +33,7 @@ const schema: BuilderSchema = {
       attributes: [{ name: 'metaTitle', type: 'string' }],
     },
   },
+  roles: [{ code: 'strapi-editor', name: 'Editor' }],
 };
 
 const draft = (overrides: Partial<ContentTypeDraft> = {}): ContentTypeDraft => ({
@@ -91,7 +93,7 @@ describe('builder drafts', () => {
   });
 
   it('turns a draft into a runnable tour for the preview', () => {
-    const tour = toPreviewTour(draft({ $schema: './schema.json' }));
+    const tour = toPreviewTour(draft({ $schema: './schema.json' }), schema);
     expect(tour).not.toHaveProperty('$schema');
     expect(tour).not.toHaveProperty('formatVersion');
     expect(tour).toMatchObject({ id: 'article-basics', contentType: 'api::article.article' });
@@ -125,5 +127,37 @@ describe('builder drafts', () => {
       []
     );
     expect(step.id).toBe('field-seo-2');
+  });
+
+  it('gives steps of use case tours a location', () => {
+    const location = { view: 'list' as const, contentType: 'api::article.article' };
+    expect(emptyStep([], location)).toEqual({
+      id: 'step-1',
+      location,
+      target: { type: 'none' },
+      title: {},
+      body: {},
+    });
+  });
+
+  it('turns a content type tour into a use case and back, keeping texts and steps', () => {
+    const scenario = changeKind(draft(), 'scenario', 'api::global.global');
+    expect(scenario).toMatchObject({ kind: 'scenario', title: { en: ' Article ', de: '' } });
+    expect(scenario).not.toHaveProperty('contentType');
+    expect(scenario.steps[0]).toMatchObject({
+      id: 'title',
+      location: { view: 'edit', contentType: 'api::article.article' },
+    });
+
+    const back = changeKind(scenario, 'contentType', 'api::global.global');
+    expect(back).toMatchObject({ kind: 'contentType', contentType: 'api::article.article' });
+    expect(back.steps[0]).not.toHaveProperty('location');
+  });
+
+  it('previews a use case tour with the content types of its locations', () => {
+    const scenario = changeKind(draft(), 'scenario', 'api::article.article');
+    expect(toPreviewTour(scenario, schema).contentTypes).toEqual({
+      'api::article.article': { kind: 'collectionType', displayName: 'Article', canCreate: true },
+    });
   });
 });

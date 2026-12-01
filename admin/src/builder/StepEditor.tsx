@@ -13,13 +13,21 @@ import { ArrowDown, ArrowUp, Trash } from '@strapi/icons';
 import { useIntl } from 'react-intl';
 
 import { UI_ANCHOR_NAMES } from '../runtime/anchors';
-import type { Placement, StepTarget, TourStep } from '../runtime/types';
+import type { Placement, ScenarioStep, StepLocation, StepTarget, TourStep } from '../runtime/types';
 import { getTranslation } from '../utils/getTranslation';
 import type { FieldOption } from './draft';
 import { LocalizedInput } from './LocalizedInput';
+import type { BuilderSchema } from './types';
 
 const TARGET_TYPES: Array<StepTarget['type']> = ['field', 'anchor', 'selector', 'none'];
 const PLACEMENTS: Placement[] = ['top', 'right', 'bottom', 'left'];
+
+/** A field target belongs to the edit view of one content type; a new location drops it. */
+const moveTo = (step: ScenarioStep, location: StepLocation): ScenarioStep => ({
+  ...step,
+  location,
+  target: step.target.type === 'field' ? { type: 'none' } : step.target,
+});
 
 const targetOf = (type: StepTarget['type'], fields: FieldOption[]): StepTarget => {
   switch (type) {
@@ -35,19 +43,22 @@ const targetOf = (type: StepTarget['type'], fields: FieldOption[]): StepTarget =
 };
 
 interface StepEditorProps {
-  step: TourStep;
+  step: TourStep | ScenarioStep;
+  /** Content types for the location of use case steps. */
+  contentTypes: BuilderSchema['contentTypes'];
   number: number;
   count: number;
   languages: string[];
   fields: FieldOption[];
   disabled: boolean;
-  onChange: (step: TourStep) => void;
+  onChange: (step: TourStep | ScenarioStep) => void;
   onMove: (offset: -1 | 1) => void;
   onRemove: () => void;
 }
 
 export const StepEditor = ({
   step,
+  contentTypes,
   number,
   count,
   languages,
@@ -61,6 +72,8 @@ export const StepEditor = ({
   const t = (id: string, defaultMessage: string, values?: Record<string, string | number>) =>
     formatMessage({ id: getTranslation(id), defaultMessage }, values);
   const { target } = step;
+  const inListView = 'location' in step && step.location.view === 'list';
+  const collectionTypes = contentTypes.filter((model) => model.kind === 'collectionType');
 
   return (
     <Box padding={5} hasRadius borderColor="neutral200" background="neutral0">
@@ -92,6 +105,55 @@ export const StepEditor = ({
           )}
         </Flex>
 
+        {'location' in step ? (
+          <Grid.Root gap={4}>
+            <Grid.Item col={6} xs={12} direction="column" alignItems="stretch">
+              <Field.Root>
+                <Field.Label>{t('builder.step.view', 'View')}</Field.Label>
+                <SingleSelect
+                  value={step.location.view}
+                  disabled={disabled}
+                  onChange={(value: string | number) => {
+                    const view = String(value) as StepLocation['view'];
+                    const keeps =
+                      view === 'edit' ||
+                      collectionTypes.some((model) => model.uid === step.location.contentType);
+                    const contentType = keeps
+                      ? step.location.contentType
+                      : (collectionTypes[0]?.uid ?? step.location.contentType);
+                    onChange(moveTo(step, { view, contentType }));
+                  }}
+                >
+                  <SingleSelectOption value="edit">
+                    {t('builder.view.edit', 'Edit view')}
+                  </SingleSelectOption>
+                  <SingleSelectOption value="list">
+                    {t('builder.view.list', 'List view')}
+                  </SingleSelectOption>
+                </SingleSelect>
+              </Field.Root>
+            </Grid.Item>
+            <Grid.Item col={6} xs={12} direction="column" alignItems="stretch">
+              <Field.Root>
+                <Field.Label>{t('builder.step.contentType', 'Content type')}</Field.Label>
+                <SingleSelect
+                  value={step.location.contentType}
+                  disabled={disabled}
+                  onChange={(value: string | number) =>
+                    onChange(moveTo(step, { ...step.location, contentType: String(value) }))
+                  }
+                >
+                  {(inListView ? collectionTypes : contentTypes).map((model) => (
+                    <SingleSelectOption key={model.uid} value={model.uid}>
+                      {model.displayName}
+                    </SingleSelectOption>
+                  ))}
+                </SingleSelect>
+              </Field.Root>
+            </Grid.Item>
+          </Grid.Root>
+        ) : null}
+
         <Grid.Root gap={4}>
           <Grid.Item col={3} s={6} xs={12} direction="column" alignItems="stretch">
             <Field.Root>
@@ -118,7 +180,7 @@ export const StepEditor = ({
                   })
                 }
               >
-                {TARGET_TYPES.map((type) => (
+                {TARGET_TYPES.filter((type) => !(inListView && type === 'field')).map((type) => (
                   <SingleSelectOption key={type} value={type}>
                     {t(`builder.target.${type}`, type)}
                   </SingleSelectOption>

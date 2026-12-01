@@ -40,4 +40,6 @@ export interface BuilderSchema {
     attributes: SchemaAttribute[];
   }>;
   components: Record<string, { uid: string; displayName: string; attributes: SchemaAttribute[] }>;
+  /** Admin roles that tours can be limited to. */
+  roles: Array<{ code: string; name: string }>;
 }
