@@ -79,6 +79,14 @@ Each tour is one JSON file in `src/open-editor-guide/tours/`, named after its ID
 - **Loading:** in development mode the plugin reads the folder on every request. In production it reads the folder once at startup, from the build (`dist/src`) if present. TypeScript projects copy the files there if `tsconfig.json` includes `src/**/*.json`, as Strapi's default does.
 - **Validation:** an invalid file is skipped and logged at startup; fields that the content type does not have are logged as warnings. Strapi always starts.
 
+## Builder
+
+Settings > Guided Tours lists all tour files with the problems found while loading them.
+
+- **Development mode** (`strapi develop`): create, edit and delete tours. Saving writes the file in `src/open-editor-guide/tours/`; Strapi then restarts, as after a change in the Content-Type Builder. Commit the files with your code.
+- **Production:** the builder is read-only.
+- **Preview:** runs the tour as it is in the editor, unsaved, in the edit view of its content type. It works in both modes and records no progress.
+
 ## Permissions
 
 Editors see the tours of the content types they may read in the Content Manager; no extra permission is needed.

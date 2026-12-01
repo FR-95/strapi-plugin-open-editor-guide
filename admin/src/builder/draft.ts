@@ -1,0 +1,118 @@
+import type { LocalizedText, Tour, TourStep } from '../runtime/types';
+import type { BuilderSchema, SchemaAttribute, TourDraft } from './types';
+
+/** Languages offered in the builder in addition to those a tour already has. */
+export const DEFAULT_LANGUAGES = ['en', 'de'];
+
+export const emptyTour = (contentType = ''): TourDraft => ({
+  formatVersion: 1,
+  id: '',
+  version: 1,
+  kind: 'contentType',
+  contentType,
+  title: {},
+  position: 0,
+  enabled: true,
+  autoStart: false,
+  autoFields: true,
+  ignoredFields: [],
+  steps: [],
+});
+
+export const emptyStep = (steps: TourStep[]): TourStep => {
+  const ids = new Set(steps.map((step) => step.id));
+  let number = steps.length + 1;
+  while (ids.has(`step-${number}`)) {
+    number += 1;
+  }
+  return { id: `step-${number}`, target: { type: 'none' }, title: {}, body: {} };
+};
+
+/** Swaps an item with its neighbour; keeps the list when the move would leave it. */
+export const moveItem = <T>(items: T[], index: number, offset: -1 | 1): T[] => {
+  const target = index + offset;
+  if (target < 0 || target >= items.length) {
+    return items;
+  }
+  const moved = [...items];
+  [moved[index], moved[target]] = [moved[target], moved[index]];
+  return moved;
+};
+
+export const languagesOf = (tour: TourDraft): string[] => {
+  const texts = [
+    tour.title,
+    tour.summary,
+    tour.category,
+    ...tour.steps.flatMap((step) => [step.title, step.body]),
+  ];
+  return [...new Set([...DEFAULT_LANGUAGES, ...texts.flatMap((text) => Object.keys(text ?? {}))])];
+};
+
+export interface FieldOption {
+  value: string;
+  label: string;
+}
+
+/** Attributes of a content type, with the fields of its components as paths such as seo.metaTitle. */
+export const fieldOptions = (schema: BuilderSchema, contentType: string): FieldOption[] => {
+  const model = schema.contentTypes.find((candidate) => candidate.uid === contentType);
+  const options: FieldOption[] = [];
+  const visit = (attributes: SchemaAttribute[], path: string, label: string, depth: number) => {
+    for (const attribute of attributes) {
+      const value = path ? `${path}.${attribute.name}` : attribute.name;
+      const text = label ? `${label} › ${attribute.name}` : attribute.name;
+      options.push({ value, label: text });
+      const component = attribute.component ? schema.components[attribute.component] : undefined;
+      if (attribute.type === 'component' && component && depth < 2) {
+        visit(component.attributes, value, text, depth + 1);
+      }
+    }
+  };
+  if (model) {
+    visit(model.attributes, '', '', 0);
+  }
+  return options;
+};
+
+const cleanText = (text: LocalizedText | undefined) => {
+  const entries = Object.entries(text ?? {})
+    .map(([language, value]) => [language, value.trim()] as const)
+    .filter(([, value]) => value !== '');
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+};
+
+/** The file content: trimmed texts without empty languages, optional texts left out when empty. */
+export const toPayload = (draft: TourDraft) => ({
+  ...(draft.$schema ? { $schema: draft.$schema } : {}),
+  formatVersion: draft.formatVersion,
+  id: draft.id.trim(),
+  version: draft.version,
+  kind: draft.kind,
+  contentType: draft.contentType,
+  title: cleanText(draft.title) ?? {},
+  summary: cleanText(draft.summary),
+  category: cleanText(draft.category),
+  position: draft.position,
+  enabled: draft.enabled,
+  autoStart: draft.autoStart,
+  autoFields: draft.autoFields,
+  ignoredFields: draft.ignoredFields,
+  steps: draft.steps.map((step) => ({
+    id: step.id.trim(),
+    target: step.target,
+    title: cleanText(step.title) ?? {},
+    body: cleanText(step.body) ?? {},
+    ...(step.placement ? { placement: step.placement } : {}),
+  })),
+});
+
+/** The draft as the runtime runs it, for a preview without saving. */
+export const toPreviewTour = (draft: TourDraft): Tour => {
+  const {
+    $schema: _schema,
+    formatVersion: _formatVersion,
+    ...tour
+  } = JSON.parse(JSON.stringify(toPayload(draft))) as TourDraft;
+  return tour;
+};

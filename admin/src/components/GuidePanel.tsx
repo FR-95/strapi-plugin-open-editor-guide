@@ -7,7 +7,7 @@ import { useGuideData } from '../api';
 import { PANEL_ATTRIBUTE } from '../runtime/anchors';
 import { runTour, stopTour, type TourLabels } from '../runtime/engine';
 import { PopoverStyles } from '../runtime/PopoverStyles';
-import { takePendingTour } from '../runtime/pending';
+import { clearPreviewTour, peekPreviewTour, takePendingTour } from '../runtime/pending';
 import { buildSteps } from '../runtime/steps';
 import { localize } from '../runtime/text';
 import type { LayoutField, ProgressEntry, ProgressStatus, Tour } from '../runtime/types';
@@ -21,10 +21,11 @@ interface TourListProps {
   tours: Tour[];
   progress: ProgressEntry[];
   layout: LayoutField[] | undefined;
+  preview: Tour | undefined;
   onSave: (tour: Tour, status: ProgressStatus, step?: string) => void;
 }
 
-const TourList = ({ tours, progress, layout, onSave }: TourListProps) => {
+const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) => {
   const { formatMessage, locale } = useIntl();
 
   const labels = useMemo<TourLabels>(
@@ -51,14 +52,19 @@ const TourList = ({ tours, progress, layout, onSave }: TourListProps) => {
     [layout, locale, labels, onSave]
   );
 
-  // Decide once, when the layout is known: a tour started from the overview, else the first
-  // auto-start tour this user has not seen in its current version.
+  // Decide once, when the layout is known: a preview from the builder, a tour started from the
+  // overview, else the first auto-start tour this user has not seen in its current version.
   const decided = useRef(false);
   useEffect(() => {
     if (decided.current || !layout) {
       return;
     }
     decided.current = true;
+    if (preview) {
+      clearPreviewTour();
+      runTour(buildSteps(preview, layout, locale), labels, () => undefined);
+      return;
+    }
     const pending = takePendingTour(tours.map((tour) => tour.id));
     const tour =
       tours.find((candidate) => candidate.id === pending) ??
@@ -68,7 +74,7 @@ const TourList = ({ tours, progress, layout, onSave }: TourListProps) => {
     if (tour) {
       start(tour);
     }
-  }, [layout, tours, progress, start]);
+  }, [layout, preview, locale, labels, tours, progress, start]);
 
   // Panels can remount without leaving the view; stop only when no panel is left.
   useEffect(
@@ -86,6 +92,17 @@ const TourList = ({ tours, progress, layout, onSave }: TourListProps) => {
     <div {...{ [PANEL_ATTRIBUTE]: '' }}>
       <PopoverStyles />
       <Flex direction="column" alignItems="stretch" gap={4}>
+        {preview ? (
+          <Typography variant="pi" textColor="neutral600">
+            {formatMessage(
+              {
+                id: getTranslation('panel.preview'),
+                defaultMessage: 'Preview from the builder: {title}',
+              },
+              { title: localize(preview.title, locale) }
+            )}
+          </Typography>
+        ) : null}
         {tours.map((tour) => {
           const completed = progress.some(
             (entry) => isCurrent(tour, entry) && entry.status === 'completed'
@@ -144,14 +161,21 @@ export const GuidePanel = ({ model }: { model: string }) => {
     () => (tours ?? []).filter((tour) => tour.contentType === model),
     [tours, model]
   );
+  const preview = useMemo(() => peekPreviewTour(model), [model]);
 
-  if (forModel.length === 0) {
+  if (forModel.length === 0 && !preview) {
     return null;
   }
   return {
     title: formatMessage({ id: getTranslation('panel.title'), defaultMessage: 'Guide' }),
     content: (
-      <TourList tours={forModel} progress={progress} layout={layout} onSave={saveProgress} />
+      <TourList
+        tours={forModel}
+        progress={progress}
+        layout={layout}
+        preview={preview}
+        onSave={saveProgress}
+      />
     ),
   };
 };

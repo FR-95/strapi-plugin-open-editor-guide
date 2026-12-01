@@ -6,20 +6,15 @@ import { useIntl } from 'react-intl';
 import { useNavigate } from 'react-router-dom';
 
 import { useGuideData } from '../api';
+import { editViewPath } from '../runtime/navigation';
 import { setPendingTour } from '../runtime/pending';
 import { localize } from '../runtime/text';
 import type { ProgressEntry, Tour } from '../runtime/types';
 import { getTranslation } from '../utils/getTranslation';
 
 /** Without create permission the list opens; the tour starts in the entry the editor opens. */
-const startPathOf = (tour: Tour) => {
-  const info = tour.contentTypeInfo;
-  if (info?.kind === 'singleType') {
-    return `/content-manager/single-types/${tour.contentType}`;
-  }
-  const list = `/content-manager/collection-types/${tour.contentType}`;
-  return info?.canCreate === false ? list : `${list}/create`;
-};
+const startPathOf = (tour: Tour) =>
+  editViewPath(tour.contentType, tour.contentTypeInfo?.kind, tour.contentTypeInfo?.canCreate);
 
 interface TourCardProps {
   tour: Tour;

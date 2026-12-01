@@ -1,59 +1,172 @@
-import { EmptyStateLayout } from '@strapi/design-system';
-import { Layouts, Page, useFetchClient } from '@strapi/strapi/admin';
+import { Alert, Button, EmptyStateLayout, Flex } from '@strapi/design-system';
+import { Plus } from '@strapi/icons';
+import { Layouts, Page, useFetchClient, useRBAC } from '@strapi/strapi/admin';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
+import { useSearchParams } from 'react-router-dom';
 
+import { useBuilderData, waitForServer } from '../builder/api';
+import { TourEditor } from '../builder/TourEditor';
+import { TourTable } from '../builder/TourTable';
+import type { TourDraft } from '../builder/types';
 import { PERMISSIONS } from '../permissions';
 import { PLUGIN_ID } from '../pluginId';
 import { getTranslation } from '../utils/getTranslation';
 
-interface PluginInfo {
-  version: string;
-}
-
-/** Tour builder for integrators. */
-const SettingsPage = () => {
-  const { formatMessage } = useIntl();
+const usePluginVersion = () => {
   const { get } = useFetchClient();
-  const [info, setInfo] = useState<PluginInfo>();
-
+  const [version, setVersion] = useState<string>();
   useEffect(() => {
-    get<PluginInfo>(`/${PLUGIN_ID}/info`)
-      .then(({ data }) => setInfo(data))
+    get<{ version: string }>(`/${PLUGIN_ID}/info`)
+      .then(({ data }) => setVersion(data.version))
       // Aborted on unmount; the version is informational only.
       .catch(() => undefined);
   }, [get]);
+  return version;
+};
 
-  const title = formatMessage({
-    id: getTranslation('settings.title'),
-    defaultMessage: 'Guided Tours',
-  });
+/** Tour builder: ?tour=<id> edits a tour, ?new creates one, otherwise the list. */
+const Builder = () => {
+  const { formatMessage } = useIntl();
+  const t = (id: string, defaultMessage: string, values?: Record<string, string>) =>
+    formatMessage({ id: getTranslation(id), defaultMessage }, values);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { overview, schema, failed, reload, setOverview } = useBuilderData();
+  const { allowedActions, isLoading: permissionsLoading } = useRBAC([
+    ...PERMISSIONS.createTours,
+    ...PERMISSIONS.updateTours,
+    ...PERMISSIONS.deleteTours,
+  ]);
+  const version = usePluginVersion();
 
-  return (
-    <Page.Protect permissions={PERMISSIONS.readTours}>
+  if (failed) {
+    return <Page.Error />;
+  }
+  if (!overview || !schema || permissionsLoading) {
+    return <Page.Loading />;
+  }
+
+  const permissions = {
+    canCreate: allowedActions.canCreate === true,
+    canUpdate: allowedActions.canUpdate === true,
+    canDelete: allowedActions.canDelete === true,
+  };
+  const title = t('settings.title', 'Guided Tours');
+  const selected = searchParams.get('tour') ?? undefined;
+  const creating = searchParams.has('new');
+  const show = (id?: string) => setSearchParams(id ? { tour: id } : {});
+  const reloadAfterRestart = () => {
+    void waitForServer().then(reload);
+  };
+
+  if (selected || creating) {
+    return (
       <Page.Main>
         <Page.Title>{title}</Page.Title>
-        <Layouts.Header
-          title={title}
-          subtitle={formatMessage(
-            {
-              id: getTranslation('settings.subtitle'),
-              defaultMessage: 'Create and maintain tours for your editors. Version {version}',
-            },
-            { version: info?.version ?? '…' }
-          )}
+        <TourEditor
+          key={selected ?? 'new'}
+          tourId={selected}
+          overview={overview}
+          schema={schema}
+          permissions={permissions}
+          onBack={() => show()}
+          onSaved={(tour: TourDraft) => {
+            setOverview({
+              ...overview,
+              tours: [...overview.tours.filter((item) => item.id !== tour.id), tour],
+            });
+            show(tour.id);
+            reloadAfterRestart();
+          }}
+          onDeleted={(id: string) => {
+            setOverview({ ...overview, tours: overview.tours.filter((item) => item.id !== id) });
+            show();
+            reloadAfterRestart();
+          }}
         />
-        <Layouts.Content>
-          <EmptyStateLayout
-            content={formatMessage({
-              id: getTranslation('settings.empty'),
-              defaultMessage: 'No tours configured yet.',
-            })}
-          />
-        </Layouts.Content>
       </Page.Main>
-    </Page.Protect>
+    );
+  }
+
+  const canCreate = overview.editable && permissions.canCreate;
+  const createButton = canCreate ? (
+    <Button startIcon={<Plus />} onClick={() => setSearchParams({ new: '' })}>
+      {t('builder.new', 'New tour')}
+    </Button>
+  ) : undefined;
+
+  return (
+    <Page.Main>
+      <Page.Title>{title}</Page.Title>
+      <Layouts.Header
+        title={title}
+        subtitle={t(
+          'settings.subtitle',
+          'Create and maintain tours for your editors. Version {version}',
+          {
+            version: version ?? '…',
+          }
+        )}
+        primaryAction={createButton}
+      />
+      <Layouts.Content>
+        <Flex direction="column" alignItems="stretch" gap={6}>
+          <Alert
+            closeLabel={t('builder.close', 'Close')}
+            title={
+              overview.editable
+                ? t('builder.editable.title', 'Development mode')
+                : t('builder.readOnly.title', 'Read only')
+            }
+          >
+            {overview.editable
+              ? t(
+                  'builder.editable',
+                  'Changes are saved as files in {folder}. Strapi restarts briefly after each save. Commit the files with your code.',
+                  { folder: overview.folder }
+                )
+              : t(
+                  'builder.readOnly',
+                  'Tours are edited in development mode and deployed with the code. Here you can view and preview them.'
+                )}
+          </Alert>
+          {overview.problems.length > 0 ? (
+            <Alert
+              variant={
+                overview.problems.some((problem) => problem.severity === 'error')
+                  ? 'danger'
+                  : 'warning'
+              }
+              closeLabel={t('builder.close', 'Close')}
+              title={t('builder.problems.title', 'Problems in tour files')}
+            >
+              <ul>
+                {overview.problems.map((problem) => (
+                  <li key={`${problem.file}:${problem.message}`}>
+                    {`${problem.file}: ${problem.message}`}
+                  </li>
+                ))}
+              </ul>
+            </Alert>
+          ) : null}
+          {overview.tours.length > 0 ? (
+            <TourTable overview={overview} schema={schema} onOpen={show} />
+          ) : (
+            <EmptyStateLayout
+              content={t('settings.empty', 'No tours configured yet.')}
+              action={createButton}
+            />
+          )}
+        </Flex>
+      </Layouts.Content>
+    </Page.Main>
   );
 };
+
+const SettingsPage = () => (
+  <Page.Protect permissions={PERMISSIONS.readTours}>
+    <Builder />
+  </Page.Protect>
+);
 
 export default SettingsPage;
