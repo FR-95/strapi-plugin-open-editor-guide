@@ -1,0 +1,145 @@
+import { z } from '@strapi/utils';
+
+export const FORMAT_VERSION = 1;
+
+/** Upper bounds for tour files; they keep reading, validating and rendering cheap. */
+export const LIMITS = {
+  files: 500,
+  fileBytes: 256 * 1024,
+  depth: 12,
+  listItems: 200,
+  steps: 100,
+  locales: 30,
+  titleLength: 200,
+  bodyLength: 4000,
+} as const;
+
+const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
+const CONTENT_TYPE_UID = /^(?:api|plugin)::[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/;
+const ATTRIBUTE_PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
+const ANCHOR = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
+
+const id = z
+  .string()
+  .max(64)
+  .regex(ID, 'Use lowercase letters, digits and single hyphens, for example article-basics');
+
+const localizedText = (maxLength: number) =>
+  z
+    .record(
+      z.string().regex(LOCALE, 'Use a locale code such as en, de or de-CH'),
+      z.string().trim().min(1).max(maxLength)
+    )
+    .refine((value) => Object.keys(value).length >= 1, 'Provide the text in at least one language')
+    .refine(
+      (value) => Object.keys(value).length <= LIMITS.locales,
+      `Provide at most ${LIMITS.locales} languages`
+    );
+
+const attributePath = z
+  .string()
+  .max(200)
+  .regex(ATTRIBUTE_PATH, 'Use an attribute name or a path such as seo.metaTitle');
+
+const target = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('field'), field: attributePath }),
+  z.strictObject({
+    type: z.literal('anchor'),
+    anchor: z.string().max(100).regex(ANCHOR, 'Use a registered anchor such as cm.locale'),
+  }),
+  z.strictObject({ type: z.literal('selector'), selector: z.string().trim().min(1).max(500) }),
+  z.strictObject({ type: z.literal('none') }),
+]);
+
+const step = z.strictObject({
+  id,
+  target,
+  title: localizedText(LIMITS.titleLength),
+  body: localizedText(LIMITS.bodyLength),
+  placement: z.enum(['top', 'right', 'bottom', 'left']).optional(),
+});
+
+export const tourSchema = z
+  .strictObject({
+    $schema: z.string().max(500).optional(),
+    formatVersion: z.literal(FORMAT_VERSION),
+    id,
+    version: z.number().int().min(1).max(1_000_000).default(1),
+    kind: z.literal('contentType'),
+    contentType: z
+      .string()
+      .max(200)
+      .regex(CONTENT_TYPE_UID, 'Use a content type UID such as api::article.article'),
+    title: localizedText(LIMITS.titleLength),
+    summary: localizedText(LIMITS.bodyLength).optional(),
+    category: localizedText(LIMITS.titleLength).optional(),
+    position: z.number().int().min(0).max(100_000).default(0),
+    enabled: z.boolean().default(true),
+    autoStart: z.boolean().default(false),
+    autoFields: z.boolean().default(true),
+    ignoredFields: z.array(attributePath).max(LIMITS.listItems).default([]),
+    steps: z.array(step).max(LIMITS.steps),
+  })
+  .superRefine((tour, context) => {
+    const seen = new Set<string>();
+    tour.steps.forEach((current, index) => {
+      if (seen.has(current.id)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['steps', index, 'id'],
+          message: `Duplicate step ID "${current.id}"`,
+        });
+      }
+      seen.add(current.id);
+    });
+  });
+
+export type Tour = z.output<typeof tourSchema>;
+export type TourStep = Tour['steps'][number];
+
+export type ParseResult = { success: true; tour: Tour } | { success: false; errors: string[] };
+
+/**
+ * Rejects long lists, objects with many keys and deep nesting before Zod sees the value:
+ * Zod up to 4.6.5 (Strapi before 5.64) can exhaust memory on large invalid lists.
+ */
+export const findStructureProblem = (value: unknown, depth = 0): string | undefined => {
+  if (depth > LIMITS.depth) {
+    return `The file is nested deeper than ${LIMITS.depth} levels`;
+  }
+  if (value === null || typeof value !== 'object') {
+    return undefined;
+  }
+  const children = Array.isArray(value) ? value : Object.values(value);
+  if (children.length > LIMITS.listItems) {
+    return `A list or object has more than ${LIMITS.listItems} entries`;
+  }
+  for (const child of children) {
+    const problem = findStructureProblem(child, depth + 1);
+    if (problem) {
+      return problem;
+    }
+  }
+  return undefined;
+};
+
+const MAX_REPORTED_ISSUES = 20;
+
+export const parseTour = (value: unknown): ParseResult => {
+  const structureProblem = findStructureProblem(value);
+  if (structureProblem) {
+    return { success: false, errors: [structureProblem] };
+  }
+  const result = tourSchema.safeParse(value);
+  if (result.success) {
+    return { success: true, tour: result.data };
+  }
+  return {
+    success: false,
+    errors: result.error.issues.slice(0, MAX_REPORTED_ISSUES).map((issue) => {
+      const path = issue.path.map(String).join('.');
+      return path ? `${path}: ${issue.message}` : issue.message;
+    }),
+  };
+};
