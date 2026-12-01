@@ -16,7 +16,7 @@ import {
   TextInput,
   Typography,
 } from '@strapi/design-system';
-import { ArrowLeft, Check, Eye, Plus, Trash, WarningCircle } from '@strapi/icons';
+import { ArrowLeft, Check, Eye, Plus, Stack, Trash, WarningCircle } from '@strapi/icons';
 import { ConfirmDialog, Layouts, useNotification } from '@strapi/strapi/admin';
 import { useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -25,13 +25,62 @@ import { useNavigate } from 'react-router-dom';
 import { editViewPath } from '../runtime/navigation';
 import { setPreviewTour } from '../runtime/pending';
 import { localize } from '../runtime/text';
+import type { TourStep } from '../runtime/types';
+import { useEditLayoutFields } from '../strapi/unstable';
 import { getTranslation } from '../utils/getTranslation';
 import { deleteTour, errorMessagesOf, saveTour } from './api';
-import { emptyStep, emptyTour, fieldOptions, languagesOf, moveItem, toPreviewTour } from './draft';
+import {
+  emptyStep,
+  emptyTour,
+  fieldOptions,
+  languagesOf,
+  moveItem,
+  stepsFromLayout,
+  toPreviewTour,
+} from './draft';
 import { LocalizedInput } from './LocalizedInput';
 import { MessageLines } from './MessageLines';
 import { StepEditor } from './StepEditor';
 import type { BuilderOverview, BuilderSchema, TourDraft } from './types';
+
+interface LayoutStepsButtonProps {
+  draft: TourDraft;
+  onAdd: (steps: TourStep[]) => void;
+}
+
+/** Adds a step for each field of the edit layout that has none; mounted only with a content type. */
+const LayoutStepsButton = ({ draft, onAdd }: LayoutStepsButtonProps) => {
+  const { formatMessage, locale } = useIntl();
+  const { toggleNotification } = useNotification();
+  const layout = useEditLayoutFields(draft.contentType);
+  const add = () => {
+    const steps = stepsFromLayout(
+      draft.steps,
+      layout ?? [],
+      locale.split('-')[0].toLowerCase(),
+      draft.ignoredFields
+    );
+    if (steps.length > 0) {
+      onAdd(steps);
+    } else {
+      toggleNotification({
+        type: 'info',
+        message: formatMessage({
+          id: getTranslation('builder.step.fromLayoutNone'),
+          defaultMessage: 'Every field of the edit layout has a step already.',
+        }),
+      });
+    }
+  };
+  return (
+    <Button variant="tertiary" startIcon={<Stack />} disabled={!layout} onClick={add}>
+      {formatMessage({
+        id: getTranslation('builder.step.fromLayout'),
+        defaultMessage: 'Add steps for the layout fields',
+      })}
+    </Button>
+  );
+};
 
 export interface BuilderPermissions {
   canCreate: boolean;
@@ -87,10 +136,11 @@ export const TourEditor = ({
     update({ steps: draft.steps.filter((_step, position) => position !== index) });
     setStepKeys((keys) => keys.filter((_key, position) => position !== index));
   };
-  const addStep = () => {
-    update({ steps: [...draft.steps, emptyStep(draft.steps)] });
-    setStepKeys((keys) => [...keys, nextKey()]);
+  const addSteps = (steps: TourStep[]) => {
+    update({ steps: [...draft.steps, ...steps] });
+    setStepKeys((keys) => [...keys, ...steps.map(() => nextKey())]);
   };
+  const addStep = () => addSteps([emptyStep(draft.steps)]);
 
   const canSave = overview.editable && (isNew ? permissions.canCreate : permissions.canUpdate);
   const canDelete = overview.editable && !isNew && permissions.canDelete;
@@ -405,11 +455,12 @@ export const TourEditor = ({
               />
             ))}
             {readOnly ? null : (
-              <Box>
+              <Flex gap={2} wrap="wrap">
                 <Button variant="secondary" startIcon={<Plus />} onClick={addStep}>
                   {t('builder.step.add', 'Add step')}
                 </Button>
-              </Box>
+                {draft.contentType ? <LayoutStepsButton draft={draft} onAdd={addSteps} /> : null}
+              </Flex>
             )}
           </Flex>
         </Flex>

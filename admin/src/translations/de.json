@@ -107,5 +107,7 @@
   "builderTour.again.title": "Jederzeit wieder",
   "builderTour.again.body": "Diese Tour können Sie hier starten, wann immer Sie sie brauchen.",
   "builder.restarting": "Strapi startet neu und lädt die Änderung …",
-  "builder.deleteFailed": "Die Tour konnte nicht gelöscht werden."
+  "builder.deleteFailed": "Die Tour konnte nicht gelöscht werden.",
+  "builder.step.fromLayout": "Schritte für die Felder des Layouts hinzufügen",
+  "builder.step.fromLayoutNone": "Jedes Feld des Layouts hat bereits einen Schritt."
 }

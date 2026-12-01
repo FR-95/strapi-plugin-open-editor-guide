@@ -107,5 +107,7 @@
   "builderTour.again.title": "Any time again",
   "builderTour.again.body": "You can start this tour here whenever you need it.",
   "builder.restarting": "Strapi restarts to load the change …",
-  "builder.deleteFailed": "The tour could not be deleted."
+  "builder.deleteFailed": "The tour could not be deleted.",
+  "builder.step.fromLayout": "Add steps for the layout fields",
+  "builder.step.fromLayoutNone": "Every field of the edit layout has a step already."
 }

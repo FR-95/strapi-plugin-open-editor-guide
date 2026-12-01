@@ -98,7 +98,7 @@ Each tour is one JSON file in `src/open-editor-guide/tours/`, named after its ID
 
 Settings > Guided Tours lists all tour files with the problems found while loading them. The button How tours work explains the builder with a short tour.
 
-- **Development mode** (`strapi develop`): create, edit and delete tours. Saving writes the file in `src/open-editor-guide/tours/`; Strapi then restarts, as after a change in the Content-Type Builder. Commit the files with your code.
+- **Development mode** (`strapi develop`): create, edit and delete tours. Add steps for the layout fields creates a step for every field of the edit layout without one, titled with its label and explained with its description. Saving writes the file in `src/open-editor-guide/tours/`; Strapi then restarts, as after a change in the Content-Type Builder, and the builder waits for it. Commit the files with your code.
 - **Production:** the builder is read-only.
 - **Preview:** runs the tour as it is in the editor, unsaved, in the edit view of its content type. It works in both modes and records no progress.
 

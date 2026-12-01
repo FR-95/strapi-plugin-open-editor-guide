@@ -6,6 +6,7 @@ import {
   fieldOptions,
   languagesOf,
   moveItem,
+  stepsFromLayout,
   toPayload,
   toPreviewTour,
 } from './draft';
@@ -94,5 +95,35 @@ describe('builder drafts', () => {
     expect(tour).not.toHaveProperty('$schema');
     expect(tour).not.toHaveProperty('formatVersion');
     expect(tour).toMatchObject({ id: 'article-basics', contentType: 'api::article.article' });
+  });
+
+  it('suggests steps for layout fields without a step, except ignored ones', () => {
+    const existing = draft().steps;
+    const layout = [
+      { name: 'title', label: 'Title', type: 'string' },
+      { name: 'publishedOn', label: 'Published on', hint: 'Shown above the text', type: 'date' },
+      { name: 'seo', label: '', type: 'component' },
+      { name: 'internal', label: 'Internal', type: 'string' },
+    ];
+    expect(stepsFromLayout(existing, layout, 'de', ['internal'])).toEqual([
+      {
+        id: 'field-publishedon',
+        target: { type: 'field', field: 'publishedOn' },
+        title: { de: 'Published on' },
+        body: { de: 'Shown above the text' },
+      },
+      { id: 'field-seo', target: { type: 'field', field: 'seo' }, title: { de: 'seo' }, body: {} },
+    ]);
+  });
+
+  it('keeps suggested step IDs unique', () => {
+    const existing = [{ ...draft().steps[0], id: 'field-seo', target: { type: 'none' as const } }];
+    const [step] = stepsFromLayout(
+      existing,
+      [{ name: 'seo', label: 'SEO', type: 'component' }],
+      'en',
+      []
+    );
+    expect(step.id).toBe('field-seo-2');
   });
 });

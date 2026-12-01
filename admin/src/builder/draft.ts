@@ -1,4 +1,4 @@
-import type { LocalizedText, Tour, TourStep } from '../runtime/types';
+import type { LayoutField, LocalizedText, Tour, TourStep } from '../runtime/types';
 import type { BuilderSchema, SchemaAttribute, TourDraft } from './types';
 
 /** Languages offered in the builder in addition to those a tour already has. */
@@ -115,4 +115,41 @@ export const toPreviewTour = (draft: TourDraft): Tour => {
     ...tour
   } = JSON.parse(JSON.stringify(toPayload(draft))) as TourDraft;
   return tour;
+};
+
+const stepIdFor = (field: string, taken: Set<string>) => {
+  const base = `field-${field
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')}`;
+  let id = base;
+  for (let number = 2; taken.has(id); number += 1) {
+    id = `${base}-${number}`;
+  }
+  taken.add(id);
+  return id;
+};
+
+/**
+ * One step per layout field that has no step of its own and is not ignored, titled with the
+ * field label and explained with its Content Manager description, in one language.
+ */
+export const stepsFromLayout = (
+  steps: TourStep[],
+  layout: LayoutField[],
+  language: string,
+  ignoredFields: string[]
+): TourStep[] => {
+  const covered = new Set(
+    steps.flatMap((step) => (step.target.type === 'field' ? [step.target.field.split('.')[0]] : []))
+  );
+  const taken = new Set(steps.map((step) => step.id));
+  return layout
+    .filter((field) => !covered.has(field.name) && !ignoredFields.includes(field.name))
+    .map((field) => ({
+      id: stepIdFor(field.name, taken),
+      target: { type: 'field', field: field.name },
+      title: { [language]: field.label || field.name },
+      body: field.hint ? { [language]: field.hint } : {},
+    }));
 };
