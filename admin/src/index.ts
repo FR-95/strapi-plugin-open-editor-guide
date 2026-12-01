@@ -1,5 +1,6 @@
 import type { StrapiApp } from '@strapi/strapi/admin';
 
+import { GuidePanel } from './components/GuidePanel';
 import { Initializer } from './components/Initializer';
 import { PluginIcon } from './components/PluginIcon';
 import { PERMISSIONS } from './permissions';
@@ -25,6 +26,11 @@ const plugin: StrapiApp['appPlugins'][string] = {
   },
 
   bootstrap(app) {
+    const contentManager = app.getPlugin('content-manager') as unknown as {
+      apis: { addEditViewSidePanel(panels: unknown[]): void };
+    };
+    contentManager.apis.addEditViewSidePanel([GuidePanel]);
+
     app.addSettingsLink('global', {
       id: PLUGIN_ID,
       to: PLUGIN_ID,
