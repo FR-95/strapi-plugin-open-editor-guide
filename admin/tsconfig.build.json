@@ -1,8 +1,7 @@
 {
   "extends": "./tsconfig",
   "include": [
-    "./src",
-    "./custom.d.ts"
+    "./src"
   ],
   "exclude": [
     "**/*.test.ts",
