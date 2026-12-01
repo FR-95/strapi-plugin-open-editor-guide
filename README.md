@@ -8,6 +8,7 @@ Configurable guided tours for editors in the Strapi 5 admin panel, built on [dri
 
 - **Tours per content type:** a tour walks editors through the fields of a content type, in the order of the edit layout, with your explanation for each field. Fields without an own step can be explained automatically with their label and description from the Content Manager configuration.
 - **Use case tours:** a tour leads through several views for one task, for example from the global settings to the list of categories and on to a new article. It pauses when the editor leaves the path and continues where they stopped.
+- **Field hints:** dots next to fields open a short explanation, without starting a tour. Editors hide a hint once they know the field.
 - **Audiences:** a tour can be limited to admin roles, for example to editors.
 - **Tours are code, like content types:** each tour is a JSON file in your project, versioned, reviewed and deployed with the content types it describes. A JSON schema gives code editors completion and checks.
 - **Builder:** in development mode you build tours in the admin panel under Settings > Guided Tours, with a preview in the edit view. In production the builder is read-only.
@@ -16,7 +17,7 @@ Configurable guided tours for editors in the Strapi 5 admin panel, built on [dri
 - **Checked in CI:** a command checks the tour files against your content types without starting Strapi, names renamed fields and can fix them.
 - **Secure by design:** admin-only API with role-based permissions, files are written only in development mode, tour texts are never rendered as HTML, one runtime dependency (driver.js, without own dependencies).
 
-Later: field hints and onboarding checklists. See the [plan](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/docs/PLAN.md).
+Next: the Strapi Marketplace and support for AI coding agents. See the [plan](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/docs/PLAN.md).
 
 ## Compatibility
 
@@ -49,6 +50,7 @@ Rebuild the admin panel (`npm run build`) and restart Strapi.
 - **Overview:** Guided Tours in the main menu lists all tours by category. Starting a tour opens the right view: the create view of a collection type, the list if the user may not create entries (the tour then starts in the entry they open), or the single type. Progress can be reset there.
 - **Use case tours** start only from the overview, never automatically. The last step in a view, Continue: _name_, opens the next view. If the editor leaves the path, the tour pauses; the overview and the next view offer to continue it.
 - **Visibility:** a user sees the tours of the content types they may read in the Content Manager; for a use case tour they need to read all of its content types. A tour with `roles` is shown only to users with one of these roles. No extra permission is needed.
+- **Field hints:** a field with a hint shows a pulsing dot. It opens a short explanation; Got it hides the hint for this user. The Guide panel shows hidden hints again.
 - **Strapi's onboarding tour:** Strapi shows its own guided tour to the first super admin. It is separate from this plugin, and its dialogs can cover a tour; finish or skip it first.
 
 ## Tour files
@@ -159,14 +161,48 @@ A tour with `"kind": "scenario"` has no `contentType`; each step names its `loca
 - **Order:** steps run in the order of the file. Consecutive steps at the same location run in one go; the last of them opens the next location.
 - **Targets:** field targets work in the edit view and refer to the content type of the location. Use case tours have no automatic field steps and no automatic start.
 
+### Field hints
+
+A file with `"kind": "hints"` holds hints for the edit view of one content type. It lives in the same folder as the tours but is not listed on the overview page:
+
+```json
+{
+  "$schema": "../../../node_modules/strapi-plugin-open-editor-guide/tour.schema.json",
+  "formatVersion": 1,
+  "id": "article-hints",
+  "kind": "hints",
+  "contentType": "api::article.article",
+  "hints": [
+    {
+      "id": "slug",
+      "target": {
+        "type": "field",
+        "field": "slug"
+      },
+      "title": {
+        "en": "Address of the article"
+      },
+      "body": {
+        "en": "Generated from the title. Change it only before the first publication."
+      }
+    }
+  ]
+}
+```
+
+- **Targets:** a field, an anchor or a CSS selector, as for tour steps. A hint needs an element, so `none` is not possible.
+- **Texts:** `title` is optional; the dot is then named after the field. `body` uses the same Markdown subset as tour steps.
+- **Dismissed hints** are stored per user. Raise `version` to show them to everyone again. `roles` and `enabled` work as for tours.
+- **Tours first:** while a tour runs, the hints of the view stay hidden.
+
 ## Builder
 
 Settings > Guided Tours lists all tour files with the problems found while loading them. The button How tours work explains the builder with a short tour.
 
 - **Development mode** (`strapi develop`): create, edit and delete tours. Add steps for the layout fields creates a step for every field of the edit layout without one, titled with its label and explained with its description. Saving writes the file in `src/open-editor-guide/tours/`; Strapi then restarts, as after a change in the Content-Type Builder, and the builder waits for it. Commit the files with your code.
-- **Kind:** a content type tour or a use case tour. Changing the kind keeps the texts and steps. Each step of a use case tour has a view and a content type; a new step starts where the previous one is.
+- **Kind:** a content type tour, a use case tour or field hints. Changing the kind keeps the texts and steps where the new kind has them. Each step of a use case tour has a view and a content type; a new step starts where the previous one is.
 - **Production:** the builder is read-only.
-- **Preview:** runs the tour as it is in the editor, unsaved: a content type tour in the edit view of its content type, a use case tour from its first location through all views. It works in both modes and records no progress.
+- **Preview:** runs the tour as it is in the editor, unsaved: a content type tour in the edit view of its content type, a use case tour from its first location through all views, field hints in the edit view of their content type. It works in both modes and records no progress.
 
 ## Checking tours in CI
 
