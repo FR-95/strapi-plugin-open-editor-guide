@@ -13,6 +13,7 @@ Configurable guided tours for editors in the Strapi 5 admin panel, built on [dri
 - **Builder:** in development mode you build tours in the admin panel under Settings > Guided Tours, with a preview in the edit view. In production the builder is read-only.
 - **For editors:** a Guide panel in the edit view, an automatic start on the first visit, progress per user, and an overview page in the main menu.
 - **Multilingual:** tour texts per admin language; plugin interface in English and German.
+- **Checked in CI:** a command checks the tour files against your content types without starting Strapi, names renamed fields and can fix them.
 - **Secure by design:** admin-only API with role-based permissions, files are written only in development mode, tour texts are never rendered as HTML, one runtime dependency (driver.js, without own dependencies).
 
 Later: field hints and onboarding checklists. See the [plan](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/docs/PLAN.md).
@@ -96,7 +97,7 @@ Each tour is one JSON file in `src/open-editor-guide/tours/`, named after its ID
 - **Optional fields:** `version`, `summary`, `category`, `position` (order in the overview), `enabled`, `roles` (admin role codes such as `strapi-editor`; the builder lists the roles by name), `autoStart`, `autoFields` (default `true`), `ignoredFields` (fields without an automatic step) and, per step, `placement` (`top`, `right`, `bottom` or `left`).
 - **Texts** exist per admin language and fall back to the language without region, then English, then the first one. Step texts support a small Markdown subset: `**bold**`, `*italic*`, `` `code` ``, lists, line breaks and `[links](https://…)`. HTML is shown as text, never rendered.
 - **Loading:** in development mode the plugin reads the folder on every request. In production it reads it once at startup, from the build (`dist/src`) if present. TypeScript projects copy the files there if `tsconfig.json` includes `src/**/*.json`, as Strapi's default does.
-- **Validation:** an invalid file is skipped and logged at startup; fields that the content type does not have are logged as warnings. Strapi always starts.
+- **Validation:** an invalid file is skipped and logged at startup; fields that the content type does not have are logged as warnings. Strapi always starts. To catch these problems before deployment, see [Checking tours in CI](#checking-tours-in-ci).
 
 ### Use case tours
 
@@ -166,6 +167,33 @@ Settings > Guided Tours lists all tour files with the problems found while loadi
 - **Kind:** a content type tour or a use case tour. Changing the kind keeps the texts and steps. Each step of a use case tour has a view and a content type; a new step starts where the previous one is.
 - **Production:** the builder is read-only.
 - **Preview:** runs the tour as it is in the editor, unsaved: a content type tour in the edit view of its content type, a use case tour from its first location through all views. It works in both modes and records no progress.
+
+## Checking tours in CI
+
+A renamed or removed field leaves tour steps pointing to nothing. Strapi only logs a warning at startup, so the package brings a command that checks the tour files against the content types and components of the project. It reads the schema files and does not start Strapi, so it needs no database.
+
+```sh
+npx open-editor-guide check                    # format, content types and fields
+npx open-editor-guide check --base HEAD        # also: fields renamed since the last commit
+npx open-editor-guide check --base HEAD --fix  # write unambiguous renames into the tour files
+```
+
+- **Result:** every problem fails the check with exit code 1, including what Strapi only logs as a warning. Exit code 2 means the check could not run, for example outside a Strapi project. `--json` prints the result for other tools; `--dir <path>` checks another folder.
+- **Renamed fields:** `--base <revision>` compares the schema files with a Git revision, more precisely with the merge base of the revision and `HEAD`. A removed and an added field of the same type in the same content type or component count as a rename, and the check names the new field. `--fix` writes unambiguous renames into the tour files and changes nothing else. Renamed content types and components are reported as missing.
+- **Limits:** content types of plugins, such as `plugin::users-permissions.user`, are checked only if the project extends them in `src/extensions`; the check lists the others as not checked. Schemas defined in JavaScript or TypeScript files are not read. Strapi checks both at startup.
+
+In GitHub Actions, check pull requests against their target branch. The check needs the history of that branch:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- run: npm ci
+- name: Check guided tours
+  env:
+    BASE_REF: ${{ github.base_ref }}
+  run: npx open-editor-guide check --base "origin/$BASE_REF"
+```
 
 ## Permissions
 
