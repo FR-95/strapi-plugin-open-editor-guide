@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { parseTour, type Tour } from './format';
+import { parseTour, type TourFile } from './format';
 import { deleteTourFile, tourFileExists, writeTourFile } from './write';
 
 let root: string;
@@ -16,7 +16,7 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
-const tour = (id: string): Tour => {
+const tour = (id: string): TourFile => {
   const result = parseTour({
     formatVersion: 1,
     id,

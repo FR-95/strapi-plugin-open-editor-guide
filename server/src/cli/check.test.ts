@@ -150,6 +150,29 @@ describe('check', () => {
     });
   });
 
+  it('renames the fields of hints as well', async () => {
+    const root = repository();
+    writeJson(root, 'src/open-editor-guide/tours/article-hints.json', {
+      formatVersion: 1,
+      id: 'article-hints',
+      kind: 'hints',
+      contentType: 'api::article.article',
+      hints: [{ id: 'meta', target: { type: 'field', field: 'seo.metaTitle' }, body: { en: 'M' } }],
+    });
+    renameFields(root);
+
+    const result = await runCheck({ dir: root, base: 'HEAD', fix: true });
+
+    expect(result.problems).toEqual([]);
+    expect(result.fixed).toContainEqual(
+      expect.objectContaining({ file: 'article-hints.json', where: 'Hint "meta"', to: 'seo.title' })
+    );
+    const written = JSON.parse(
+      readFileSync(join(root, 'src/open-editor-guide/tours/article-hints.json'), 'utf8')
+    );
+    expect(written.hints[0].target).toEqual({ type: 'field', field: 'seo.title' });
+  });
+
   it('refuses what it cannot do', async () => {
     const root = repository();
     await expect(runCheck({ dir: root, fix: true })).rejects.toThrow(UsageError);

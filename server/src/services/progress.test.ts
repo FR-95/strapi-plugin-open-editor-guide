@@ -72,8 +72,30 @@ describe('progress service', () => {
         tourVersion: 1,
         status: 'completed',
         step: null,
+        dismissed: [],
         updatedAt: expect.any(String),
       },
+    ]);
+  });
+
+  it('keeps the dismissed hints of a hints file', async () => {
+    await service.save(1, 'article-hints', {
+      tourVersion: 2,
+      status: 'started',
+      dismissed: ['slug'],
+    });
+    await service.save(1, 'article-hints', {
+      tourVersion: 2,
+      status: 'started',
+      dismissed: ['slug', 'cover'],
+    });
+
+    expect(await service.listForUser(1)).toEqual([
+      expect.objectContaining({
+        tour: 'article-hints',
+        tourVersion: 2,
+        dismissed: ['slug', 'cover'],
+      }),
     ]);
   });
 

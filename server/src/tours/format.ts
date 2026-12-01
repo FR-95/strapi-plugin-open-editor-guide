@@ -48,15 +48,27 @@ const attributePath = z
   .max(200)
   .regex(ATTRIBUTE_PATH, 'Use an attribute name or a path such as seo.metaTitle');
 
+const fieldTarget = z.strictObject({ type: z.literal('field'), field: attributePath });
+const anchorTarget = z.strictObject({
+  type: z.literal('anchor'),
+  anchor: z.string().max(100).regex(ANCHOR, 'Use a registered anchor such as cm.locale'),
+});
+const selectorTarget = z.strictObject({
+  type: z.literal('selector'),
+  selector: z.string().trim().min(1).max(500),
+});
+
 const target = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('field'), field: attributePath }),
-  z.strictObject({
-    type: z.literal('anchor'),
-    anchor: z.string().max(100).regex(ANCHOR, 'Use a registered anchor such as cm.locale'),
-  }),
-  z.strictObject({ type: z.literal('selector'), selector: z.string().trim().min(1).max(500) }),
+  fieldTarget,
+  anchorTarget,
+  selectorTarget,
   z.strictObject({ type: z.literal('none') }),
 ]);
+
+/** A hint sits at an element; without one it has nowhere to appear. */
+const hintTarget = z.discriminatedUnion('type', [fieldTarget, anchorTarget, selectorTarget]);
+
+const placement = z.enum(['top', 'right', 'bottom', 'left']).optional();
 
 const ROLE_CODE = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -69,7 +81,7 @@ const stepFields = {
   target,
   title: localizedText(LIMITS.titleLength),
   body: localizedText(LIMITS.bodyLength),
-  placement: z.enum(['top', 'right', 'bottom', 'left']).optional(),
+  placement,
 };
 
 const step = z.strictObject({ id, ...stepFields });
@@ -124,36 +136,63 @@ const scenarioTour = z.strictObject({
   steps: z.array(scenarioStep).min(1).max(LIMITS.steps),
 });
 
+const hint = z.strictObject({
+  id,
+  target: hintTarget,
+  title: localizedText(LIMITS.titleLength).optional(),
+  body: localizedText(LIMITS.bodyLength),
+  placement,
+});
+
+/** Hints at fields of one edit view (ADR 0010); not a tour, but kept and edited like one. */
+const hintsFile = z.strictObject({
+  ...head,
+  kind: z.literal('hints'),
+  contentType: contentTypeUid,
+  enabled: z.boolean().default(true),
+  roles,
+  hints: z.array(hint).min(1).max(LIMITS.steps),
+});
+
+/** Every kind of file in the tours folder. */
 export const tourSchema = z
-  .discriminatedUnion('kind', [contentTypeTour, scenarioTour])
-  .superRefine((tour, context) => {
+  .discriminatedUnion('kind', [contentTypeTour, scenarioTour, hintsFile])
+  .superRefine((file, context) => {
+    const [key, label, items]: [string, string, Array<{ id: string }>] =
+      file.kind === 'hints' ? ['hints', 'hint', file.hints] : ['steps', 'step', file.steps];
     const seen = new Set<string>();
-    tour.steps.forEach((current, index) => {
+    items.forEach((current, index) => {
       if (seen.has(current.id)) {
         context.addIssue({
           code: 'custom',
-          path: ['steps', index, 'id'],
-          message: `Duplicate step ID "${current.id}"`,
+          path: [key, index, 'id'],
+          message: `Duplicate ${label} ID "${current.id}"`,
         });
       }
       seen.add(current.id);
     });
   });
 
-export type Tour = z.output<typeof tourSchema>;
+export type TourFile = z.output<typeof tourSchema>;
+export type Tour = Exclude<TourFile, { kind: 'hints' }>;
+export type HintsFile = Extract<TourFile, { kind: 'hints' }>;
+export type Hint = HintsFile['hints'][number];
 export type ContentTypeTour = Extract<Tour, { kind: 'contentType' }>;
 export type ScenarioTour = Extract<Tour, { kind: 'scenario' }>;
 export type TourStep = ContentTypeTour['steps'][number];
 export type ScenarioStep = ScenarioTour['steps'][number];
 export type StepLocation = ScenarioStep['location'];
 
-/** Content types a tour points to: its own, or those of the locations of a scenario. */
-export const contentTypesOf = (tour: Tour): string[] =>
-  tour.kind === 'contentType'
-    ? [tour.contentType]
-    : [...new Set(tour.steps.map((current) => current.location.contentType))];
+/** Content types a file points to: its own, or those of the locations of a scenario. */
+export const contentTypesOf = (file: TourFile): string[] =>
+  file.kind === 'scenario'
+    ? [...new Set(file.steps.map((current) => current.location.contentType))]
+    : [file.contentType];
 
-export type ParseResult = { success: true; tour: Tour } | { success: false; errors: string[] };
+/** Order in the overview and the builder; hints are not listed for editors. */
+export const positionOf = (file: TourFile) => (file.kind === 'hints' ? 0 : file.position);
+
+export type ParseResult = { success: true; tour: TourFile } | { success: false; errors: string[] };
 
 /**
  * Rejects long lists, objects with many keys and deep nesting before Zod sees the value:

@@ -10,19 +10,30 @@ export interface ProgressEntry {
   tourVersion: number;
   status: ProgressInput['status'];
   step: string | null;
+  /** Dismissed hints of a hints file; empty for tours. */
+  dismissed: string[];
   updatedAt: string;
 }
 
-interface ProgressRow extends ProgressEntry {
+interface ProgressRow extends Omit<ProgressEntry, 'dismissed'> {
   id: number;
   user: number;
+  dismissed: string[] | null;
 }
 
-const toEntry = ({ tour, tourVersion, status, step, updatedAt }: ProgressRow): ProgressEntry => ({
+const toEntry = ({
+  tour,
+  tourVersion,
+  status,
+  step,
+  dismissed,
+  updatedAt,
+}: ProgressRow): ProgressEntry => ({
   tour,
   tourVersion,
   status,
   step: step ?? null,
+  dismissed: Array.isArray(dismissed) ? dismissed : [],
   updatedAt,
 });
 
@@ -46,7 +57,12 @@ const progress = ({ strapi }: { strapi: Core.Strapi }) => {
   };
 
   const save = async (userId: number, tour: string, input: ProgressInput) => {
-    const data = { tourVersion: input.tourVersion, status: input.status, step: input.step ?? null };
+    const data = {
+      tourVersion: input.tourVersion,
+      status: input.status,
+      step: input.step ?? null,
+      dismissed: input.dismissed ?? null,
+    };
     const { count } = await rows().updateMany({ where: { user: userId, tour }, data });
     if (count === 0) {
       await rows().create({ data: { user: userId, tour, ...data } });

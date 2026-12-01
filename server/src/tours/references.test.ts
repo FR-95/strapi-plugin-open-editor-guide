@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseTour, type Tour } from './format';
+import { parseTour, type TourFile } from './format';
 import { findReferenceProblems, type SchemaLookup } from './references';
 
 const schema: SchemaLookup = {
@@ -19,7 +19,7 @@ const schema: SchemaLookup = {
     uid === 'shared.seo' ? { attributes: { metaTitle: { type: 'string' } } } : undefined,
 };
 
-const tourWithFields = (fields: string[], ignoredFields: string[] = []): Tour => {
+const tourWithFields = (fields: string[], ignoredFields: string[] = []): TourFile => {
   const result = parseTour({
     formatVersion: 1,
     id: 'article-basics',
@@ -85,7 +85,9 @@ describe('findReferenceProblems for scenarios', () => {
     component: () => undefined,
   };
 
-  const scenario = (steps: Array<{ view: string; contentType: string; field?: string }>): Tour => {
+  const scenario = (
+    steps: Array<{ view: string; contentType: string; field?: string }>
+  ): TourFile => {
     const result = parseTour({
       formatVersion: 1,
       id: 'setup',
@@ -123,6 +125,28 @@ describe('findReferenceProblems for scenarios', () => {
     expect(findReferenceProblems(tour, scenarioSchema)).toEqual([
       'Step "step-0": "api::global.global" is a single type and has no list view',
       'Step "step-1": Content type "api::page.page" does not exist',
+    ]);
+  });
+});
+
+describe('findReferenceProblems with hints', () => {
+  it('checks the fields of hints against their content type', () => {
+    const result = parseTour({
+      formatVersion: 1,
+      id: 'article-hints',
+      kind: 'hints',
+      contentType: 'api::article.article',
+      hints: [
+        { id: 'title', target: { type: 'field', field: 'title' }, body: { en: 'T' } },
+        { id: 'meta', target: { type: 'field', field: 'seo.missing' }, body: { en: 'M' } },
+        { id: 'locale', target: { type: 'anchor', anchor: 'cm.locale' }, body: { en: 'L' } },
+      ],
+    });
+    if (!result.success) {
+      throw new Error(result.errors.join('\n'));
+    }
+    expect(findReferenceProblems(result.tour, schema)).toEqual([
+      'Hint "meta": Field "seo.missing" does not exist',
     ]);
   });
 });

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Core, UID } from '@strapi/strapi';
 
 import { PLUGIN_ID, TOURS_FOLDER } from '../constants';
-import { contentTypesOf, type Tour } from '../tours/format';
+import { contentTypesOf, positionOf, type TourFile } from '../tours/format';
 import { readTourFiles, type TourCollection } from '../tours/read';
 import { findReferenceProblems, type SchemaLookup } from '../tours/references';
 
@@ -30,7 +30,7 @@ export interface ContentTypeInfo {
 }
 
 /** A tour for the admin, with what it needs to open each content type of the tour. */
-export type VisibleTour = Tour & { contentTypes: Record<string, ContentTypeInfo> };
+export type VisibleTour = TourFile & { contentTypes: Record<string, ContentTypeInfo> };
 
 const tours = ({ strapi }: { strapi: Core.Strapi }) => {
   let cached: Promise<TourCollection> | undefined;
@@ -74,14 +74,14 @@ const tours = ({ strapi }: { strapi: Core.Strapi }) => {
   };
 
   /**
-   * Enabled tours for the user's roles whose content types the user may all read, with what the
-   * admin needs to open them.
+   * Enabled tours and hints for the user's roles whose content types the user may all read, with
+   * what the admin needs to open them.
    */
   const listForUser = async ({ ability, roles }: Viewer): Promise<VisibleTour[]> => {
     const { tours: all } = await getAll();
-    const forRoles = (tour: Tour) =>
+    const forRoles = (tour: TourFile) =>
       !tour.roles?.length || tour.roles.some((code) => roles.includes(code));
-    const readable = (tour: Tour) =>
+    const readable = (tour: TourFile) =>
       contentTypesOf(tour).every((uid) => ability.can(CONTENT_MANAGER_READ, uid));
     const describe = (uid: string): ContentTypeInfo => {
       const model = strapi.contentTypes[uid as UID.ContentType];
@@ -93,14 +93,14 @@ const tours = ({ strapi }: { strapi: Core.Strapi }) => {
     };
     return all
       .filter((tour) => tour.enabled && forRoles(tour) && readable(tour))
-      .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+      .sort((a, b) => positionOf(a) - positionOf(b) || a.id.localeCompare(b.id))
       .map((tour) => ({
         ...tour,
         contentTypes: Object.fromEntries(contentTypesOf(tour).map((uid) => [uid, describe(uid)])),
       }));
   };
 
-  const checkReferences = (tour: Tour) => findReferenceProblems(tour, schema);
+  const checkReferences = (tour: TourFile) => findReferenceProblems(tour, schema);
 
   return { isDevelopment, directory, getAll, listForUser, checkReferences };
 };

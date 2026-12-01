@@ -1,4 +1,4 @@
-import type { Tour } from './format';
+import type { TourFile } from './format';
 
 interface Attribute {
   type: string;
@@ -68,7 +68,7 @@ export const describeIssue = ({ where, message }: ReferenceIssue) =>
   where ? `${where}: ${message}` : message;
 
 export const findReferenceIssues = (
-  tour: Tour,
+  tour: TourFile,
   schema: SchemaLookup,
   { skip = () => false }: ReferenceOptions = {}
 ): ReferenceIssue[] => {
@@ -110,6 +110,14 @@ export const findReferenceIssues = (
   if (!model) {
     return [{ message: `Content type "${contentType}" does not exist` }];
   }
+  if (tour.kind === 'hints') {
+    for (const hint of tour.hints) {
+      if (hint.target.type === 'field') {
+        checkField(model, { where: `Hint "${hint.id}"`, contentType, path: hint.target.field });
+      }
+    }
+    return issues;
+  }
   for (const step of tour.steps) {
     if (step.target.type === 'field') {
       checkField(model, { where: `Step "${step.id}"`, contentType, path: step.target.field });
@@ -122,5 +130,5 @@ export const findReferenceIssues = (
 };
 
 /** Finds content types and fields of a tour that the current schema does not have. The tour stays usable. */
-export const findReferenceProblems = (tour: Tour, schema: SchemaLookup): string[] =>
+export const findReferenceProblems = (tour: TourFile, schema: SchemaLookup): string[] =>
   findReferenceIssues(tour, schema).map(describeIssue);

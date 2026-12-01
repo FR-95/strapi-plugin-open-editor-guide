@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { TOURS_FOLDER } from '../constants';
-import { contentTypesOf, type Tour } from '../tours/format';
+import { contentTypesOf, type TourFile } from '../tours/format';
 import { readTourFiles } from '../tours/read';
 import { describeIssue, findReferenceIssues } from '../tours/references';
 import { writeTourFile } from '../tours/write';
@@ -111,20 +111,27 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Rewrites only field paths, in the file as written, so other content keeps its form. */
-const applyRenames = async (directory: string, tour: Tour, renames: Rename[]) => {
+const applyRenames = async (directory: string, tour: TourFile, renames: Rename[]) => {
   const renamed = (contentType: string, path: string) =>
     renames.find((rename) => rename.contentType === contentType && rename.from === path)?.to;
   const raw: unknown = JSON.parse(await readFile(join(directory, `${tour.id}.json`), 'utf8'));
-  if (!isRecord(raw) || !Array.isArray(raw.steps)) {
+  const list = tour.kind === 'hints' ? 'hints' : 'steps';
+  if (!isRecord(raw) || !Array.isArray(raw[list])) {
     return;
   }
-  const steps = raw.steps;
+  const items: unknown[] = raw[list];
   const fields =
-    tour.kind === 'scenario'
-      ? tour.steps.map((step) => ({ target: step.target, contentType: step.location.contentType }))
-      : tour.steps.map((step) => ({ target: step.target, contentType: tour.contentType }));
+    tour.kind === 'hints'
+      ? tour.hints.map((hint) => ({ target: hint.target, contentType: tour.contentType }))
+      : tour.kind === 'scenario'
+        ? tour.steps.map((step) => ({
+            target: step.target,
+            contentType: step.location.contentType,
+          }))
+        : tour.steps.map((step) => ({ target: step.target, contentType: tour.contentType }));
   fields.forEach(({ target, contentType }, index) => {
-    const written = isRecord(steps[index]) ? steps[index].target : undefined;
+    const item = items[index];
+    const written = isRecord(item) ? item.target : undefined;
     if (target.type === 'field' && isRecord(written)) {
       written.field = renamed(contentType, target.field) ?? written.field;
     }

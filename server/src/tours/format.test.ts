@@ -108,7 +108,9 @@ describe('parseTour', () => {
     const tour = minimalTour();
     tour.steps[0].body = { en: '<img src=x onerror=alert(1)>' };
     const result = parseTour(tour);
-    expect(result.success && result.tour.steps[0].body.en).toBe('<img src=x onerror=alert(1)>');
+    expect(result.success && result.tour.kind !== 'hints' && result.tour.steps[0].body.en).toBe(
+      '<img src=x onerror=alert(1)>'
+    );
   });
 });
 
@@ -197,5 +199,52 @@ describe('parseTour with scenarios', () => {
     tour.steps[0].location = { view: 'settings', contentType: 'api::global.global' };
     expect(errorsOf(tour)[0]).toMatch(/^steps\.0\.location\.view:/);
     expect(errorsOf({ ...scenario(), roles: ['Editors'] })[0]).toMatch(/^roles\.0:/);
+  });
+});
+
+describe('parseTour with hints', () => {
+  const hintsFile = (hints: unknown[]) => ({
+    formatVersion: 1,
+    id: 'article-hints',
+    kind: 'hints',
+    contentType: 'api::article.article',
+    hints,
+  });
+  const hint = (id: string, target: unknown = { type: 'field', field: 'slug' }) => ({
+    id,
+    target,
+    body: { en: 'Generated from the title.' },
+  });
+
+  it('accepts hints without a title and applies the defaults', () => {
+    const result = parseTour(hintsFile([hint('slug')]));
+    expect(result).toEqual({
+      success: true,
+      tour: {
+        formatVersion: 1,
+        id: 'article-hints',
+        version: 1,
+        kind: 'hints',
+        contentType: 'api::article.article',
+        enabled: true,
+        hints: [hint('slug')],
+      },
+    });
+  });
+
+  it('requires a target with an element, at least one hint and unique IDs', () => {
+    expect(errorsOf(hintsFile([hint('slug', { type: 'none' })]))).toEqual([
+      expect.stringMatching(/^hints\.0\.target\.type/),
+    ]);
+    expect(errorsOf(hintsFile([]))).toEqual([expect.stringMatching(/^hints/)]);
+    expect(errorsOf(hintsFile([hint('slug'), hint('slug')]))).toEqual([
+      'hints.1.id: Duplicate hint ID "slug"',
+    ]);
+  });
+
+  it('keeps tour fields out of hints files', () => {
+    expect(errorsOf({ ...hintsFile([hint('slug')]), title: { en: 'Hints' } })).toEqual([
+      expect.stringMatching(/title/),
+    ]);
   });
 });

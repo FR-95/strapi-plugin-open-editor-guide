@@ -1,7 +1,7 @@
 import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { ID_PATTERN, type Tour } from './format';
+import { ID_PATTERN, type TourFile } from './format';
 import { isMissing } from './read';
 
 /** Every file name comes from a validated tour ID; checked again here before touching the disk. */
@@ -24,7 +24,7 @@ export const tourFileExists = async (directory: string, id: string) => {
 };
 
 /** Writes through a hidden temporary file, so neither readers nor the develop watcher see half a file. */
-export const writeTourFile = async (directory: string, tour: Pick<Tour, 'id'>) => {
+export const writeTourFile = async (directory: string, tour: Pick<TourFile, 'id'>) => {
   const target = fileOf(directory, tour.id);
   const temporary = join(directory, `.${tour.id}.json.tmp`);
   await mkdir(directory, { recursive: true });

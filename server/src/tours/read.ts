@@ -1,7 +1,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { LIMITS, parseTour, type Tour } from './format';
+import { LIMITS, parseTour, type TourFile } from './format';
 
 export interface TourProblem {
   file: string;
@@ -11,7 +11,7 @@ export interface TourProblem {
 }
 
 export interface TourCollection {
-  tours: Tour[];
+  tours: TourFile[];
   problems: TourProblem[];
 }
 
@@ -23,7 +23,7 @@ export const isMissing = (error: unknown) => {
 const readTourFile = async (
   directory: string,
   file: string
-): Promise<{ tour: Tour } | { errors: string[] }> => {
+): Promise<{ tour: TourFile } | { errors: string[] }> => {
   const path = join(directory, file);
   const info = await stat(path);
   if (!info.isFile()) {
@@ -63,7 +63,7 @@ export const readTourFiles = async (directory: string): Promise<TourCollection> 
   }
 
   const files = entries.filter((name) => name.endsWith('.json') && !name.startsWith('.')).sort();
-  const tours: Tour[] = [];
+  const tours: TourFile[] = [];
   const problems: TourProblem[] = [];
 
   if (files.length > LIMITS.files) {

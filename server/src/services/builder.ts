@@ -5,7 +5,7 @@ import { errors } from '@strapi/utils';
 
 import pkg from '../../../package.json';
 import { PLUGIN_ID } from '../constants';
-import { LIMITS, parseTour, type Tour } from '../tours/format';
+import { LIMITS, parseTour, positionOf, type TourFile } from '../tours/format';
 import { JSON_SCHEMA_FILE } from '../tours/json-schema';
 import { deleteTourFile, tourFileExists, writeTourFile } from '../tours/write';
 import { getToursService } from './tours';
@@ -56,7 +56,7 @@ const isShownInContentManager = (model: ModelLike) =>
     false;
 
 export interface SaveResult {
-  tour: Tour;
+  tour: TourFile;
   warnings: string[];
 }
 
@@ -93,7 +93,7 @@ const builder = ({ strapi }: { strapi: Core.Strapi }) => {
     }
   };
 
-  const saved = (tour: Tour): SaveResult => ({ tour, warnings: tours().checkReferences(tour) });
+  const saved = (tour: TourFile): SaveResult => ({ tour, warnings: tours().checkReferences(tour) });
 
   /** All tours, including disabled ones, with the problems of the tour files. */
   const overview = async () => {
@@ -101,7 +101,7 @@ const builder = ({ strapi }: { strapi: Core.Strapi }) => {
     return {
       editable: tours().isDevelopment(),
       folder: TOURS_SOURCE_FOLDER,
-      tours: [...all].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)),
+      tours: [...all].sort((a, b) => positionOf(a) - positionOf(b) || a.id.localeCompare(b.id)),
       problems,
     };
   };

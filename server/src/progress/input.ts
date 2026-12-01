@@ -1,6 +1,6 @@
 import { errors, z } from '@strapi/utils';
 
-import { idSchema } from '../tours/format';
+import { idSchema, LIMITS } from '../tours/format';
 
 export const PROGRESS_STATUSES = ['started', 'completed', 'dismissed'] as const;
 
@@ -8,6 +8,8 @@ export const progressInputSchema = z.strictObject({
   tourVersion: z.number().int().min(1).max(1_000_000),
   status: z.enum(PROGRESS_STATUSES),
   step: idSchema.nullable().optional(),
+  /** Hints the user dismissed, for a hints file (ADR 0010). */
+  dismissed: z.array(idSchema).max(LIMITS.steps).optional(),
 });
 
 export type ProgressInput = z.output<typeof progressInputSchema>;
