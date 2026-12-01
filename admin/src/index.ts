@@ -2,6 +2,7 @@ import type { StrapiApp } from '@strapi/strapi/admin';
 
 import { GuidePanel } from './components/GuidePanel';
 import { Initializer } from './components/Initializer';
+import { ListGuide } from './components/ListGuide';
 import { PluginIcon } from './components/PluginIcon';
 import { PERMISSIONS } from './permissions';
 import { PLUGIN_ID } from './pluginId';
@@ -28,8 +29,17 @@ const plugin: StrapiApp['appPlugins'][string] = {
   bootstrap(app) {
     const contentManager = app.getPlugin('content-manager') as unknown as {
       apis: { addEditViewSidePanel(panels: unknown[]): void };
+      injectComponent(
+        view: string,
+        zone: string,
+        component: { name: string; Component: () => JSX.Element | null }
+      ): void;
     };
     contentManager.apis.addEditViewSidePanel([GuidePanel]);
+    contentManager.injectComponent('listView', 'actions', {
+      name: `${PLUGIN_ID}-list-guide`,
+      Component: ListGuide,
+    });
 
     app.addSettingsLink('global', {
       id: PLUGIN_ID,

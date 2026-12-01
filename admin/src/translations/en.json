@@ -109,5 +109,11 @@
   "builder.restarting": "Strapi restarts to load the change …",
   "builder.deleteFailed": "The tour could not be deleted.",
   "builder.step.fromLayout": "Add steps for the layout fields",
-  "builder.step.fromLayoutNone": "Every field of the edit layout has a step already."
+  "builder.step.fromLayoutNone": "Every field of the edit layout has a step already.",
+  "tour.continue": "Continue: {name}",
+  "panel.paused": "Paused",
+  "panel.resume": "Continue tour",
+  "guides.scenario": "Use case",
+  "guides.resume": "Continue",
+  "guides.startOver": "Start over"
 }

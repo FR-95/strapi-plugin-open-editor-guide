@@ -91,4 +91,8 @@ export interface RuntimeStep {
   plainBody?: boolean;
   placement?: Placement;
   field?: LayoutField;
+  /** Progress text of this step, when steps are numbered across several views. */
+  progress?: string;
+  /** Label of the last button when the tour goes on in another view. */
+  doneLabel?: string;
 }

@@ -109,5 +109,11 @@
   "builder.restarting": "Strapi startet neu und lädt die Änderung …",
   "builder.deleteFailed": "Die Tour konnte nicht gelöscht werden.",
   "builder.step.fromLayout": "Schritte für die Felder des Layouts hinzufügen",
-  "builder.step.fromLayoutNone": "Jedes Feld des Layouts hat bereits einen Schritt."
+  "builder.step.fromLayoutNone": "Jedes Feld des Layouts hat bereits einen Schritt.",
+  "tour.continue": "Weiter: {name}",
+  "panel.paused": "Pausiert",
+  "panel.resume": "Tour fortsetzen",
+  "guides.scenario": "Anwendungsfall",
+  "guides.resume": "Fortsetzen",
+  "guides.startOver": "Neu beginnen"
 }

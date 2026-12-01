@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useIntl } from 'react-intl';
 
 import { useGuideData } from '../api';
-import { PANEL_ATTRIBUTE } from '../runtime/anchors';
-import { runTour, stopTour } from '../runtime/engine';
+import { PANEL_ATTRIBUTE, RUNNER_ATTRIBUTE } from '../runtime/anchors';
+import { runTour } from '../runtime/engine';
 import { useTourLabels } from '../runtime/labels';
 import { PopoverStyles } from '../runtime/PopoverStyles';
 import { clearPreviewTour, peekPreviewTour, takePendingTour } from '../runtime/pending';
@@ -18,6 +18,7 @@ import type {
   ProgressStatus,
   Tour,
 } from '../runtime/types';
+import { type ScenarioControls, useScenario, useStopTourOnLeave } from '../runtime/useScenario';
 import { useEditLayoutFields } from '../strapi/unstable';
 import { getTranslation } from '../utils/getTranslation';
 
@@ -29,10 +30,11 @@ interface TourListProps {
   progress: ProgressEntry[];
   layout: LayoutField[] | undefined;
   preview: ContentTypeTour | undefined;
+  scenario: ScenarioControls;
   onSave: (tour: Tour, status: ProgressStatus, step?: string) => void;
 }
 
-const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) => {
+const TourList = ({ tours, progress, layout, preview, scenario, onSave }: TourListProps) => {
   const { formatMessage, locale } = useIntl();
 
   const labels = useTourLabels();
@@ -47,8 +49,9 @@ const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) =
     [layout, locale, labels, onSave]
   );
 
-  // Decide once, when the layout is known: a preview from the builder, a tour started from the
-  // overview, else the first auto-start tour this user has not seen in its current version.
+  // Decide once, when the layout is known: a preview from the builder, a use case tour that goes
+  // on here (useScenario runs it), a tour started from the overview, else the first auto-start
+  // tour this user has not seen in its current version.
   const decided = useRef(false);
   useEffect(() => {
     if (decided.current || !layout) {
@@ -60,6 +63,9 @@ const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) =
       runTour(buildSteps(preview, layout, locale), labels, () => undefined);
       return;
     }
+    if (scenario.active) {
+      return;
+    }
     const pending = takePendingTour(tours.map((tour) => tour.id));
     const tour =
       tours.find((candidate) => candidate.id === pending) ??
@@ -69,22 +75,12 @@ const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) =
     if (tour) {
       start(tour);
     }
-  }, [layout, preview, locale, labels, tours, progress, start]);
+  }, [layout, preview, scenario.active, locale, labels, tours, progress, start]);
 
-  // Panels can remount without leaving the view; stop only when no panel is left.
-  useEffect(
-    () => () => {
-      window.setTimeout(() => {
-        if (!document.querySelector(`[${PANEL_ATTRIBUTE}]`)) {
-          stopTour();
-        }
-      }, 0);
-    },
-    []
-  );
+  useStopTourOnLeave();
 
   return (
-    <div {...{ [PANEL_ATTRIBUTE]: '' }}>
+    <div {...{ [PANEL_ATTRIBUTE]: '', [RUNNER_ATTRIBUTE]: '' }}>
       <PopoverStyles />
       <Flex direction="column" alignItems="stretch" gap={4}>
         {preview ? (
@@ -97,6 +93,24 @@ const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) =
               { title: localize(preview.title, locale) }
             )}
           </Typography>
+        ) : null}
+        {scenario.paused ? (
+          <Flex direction="column" alignItems="stretch" gap={2}>
+            <Flex direction="column" alignItems="flex-start" gap={1}>
+              <Typography variant="omega" fontWeight="semiBold">
+                {localize(scenario.paused.title, locale)}
+              </Typography>
+              <Typography variant="pi" textColor="neutral600">
+                {formatMessage({ id: getTranslation('panel.paused'), defaultMessage: 'Paused' })}
+              </Typography>
+            </Flex>
+            <Button variant="secondary" startIcon={<Play />} fullWidth onClick={scenario.resume}>
+              {formatMessage({
+                id: getTranslation('panel.resume'),
+                defaultMessage: 'Continue tour',
+              })}
+            </Button>
+          </Flex>
         ) : null}
         {tours.map((tour) => {
           const completed = progress.some(
@@ -147,7 +161,7 @@ const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) =
   );
 };
 
-/** Side panel of the Content Manager edit view; renders nothing without tours for the model. */
+/** Side panel of the Content Manager edit view; renders nothing without a tour for the model. */
 export const GuidePanel = ({ model }: { model: string }) => {
   const { formatMessage } = useIntl();
   const { tours, progress, saveProgress } = useGuideData();
@@ -160,18 +174,27 @@ export const GuidePanel = ({ model }: { model: string }) => {
     [tours, model]
   );
   const preview = useMemo(() => peekPreviewTour(model), [model]);
+  const scenario = useScenario({
+    location: { view: 'edit', contentType: model },
+    tours,
+    ready: layout !== undefined,
+    layout,
+    onSave: saveProgress,
+  });
 
-  if (forModel.length === 0 && !preview) {
+  if (forModel.length === 0 && !preview && !scenario.active) {
     return null;
   }
   return {
     title: formatMessage({ id: getTranslation('panel.title'), defaultMessage: 'Guide' }),
     content: (
       <TourList
+        key={model}
         tours={forModel}
         progress={progress}
         layout={layout}
         preview={preview}
+        scenario={scenario}
         onSave={saveProgress}
       />
     ),

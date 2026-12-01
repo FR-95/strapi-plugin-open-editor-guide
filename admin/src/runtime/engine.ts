@@ -18,6 +18,8 @@ export interface TourLabels {
 export interface TourResult {
   status: 'completed' | 'dismissed';
   step?: string;
+  /** Ended by the plugin, for example because the editor left the view, not by the editor. */
+  stopped: boolean;
 }
 
 let active: Driver | undefined;
@@ -70,6 +72,8 @@ export const runTour = (
       description: '',
       side: step.placement,
       showButtons: index === 0 ? ['next', 'close'] : ['next', 'previous', 'close'],
+      ...(step.progress ? { progressText: step.progress } : {}),
+      ...(step.doneLabel ? { doneBtnText: step.doneLabel } : {}),
       onPopoverRender: (popover) => renderContent(popover, step),
     },
   }));
@@ -92,10 +96,11 @@ export const runTour = (
       if (active === instance) {
         active = undefined;
       }
+      const stopped = reason === 'api' || reason === 'replaced';
       onFinish(
         reason === 'done'
-          ? { status: 'completed' }
-          : { status: 'dismissed', step: step?.data?.id as string | undefined }
+          ? { status: 'completed', stopped }
+          : { status: 'dismissed', step: step?.data?.id as string | undefined, stopped }
       );
     },
   });

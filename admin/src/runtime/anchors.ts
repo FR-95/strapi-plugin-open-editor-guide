@@ -1,6 +1,8 @@
 import type { RuntimeStep } from './types';
 
 export const PANEL_ATTRIBUTE = 'data-open-editor-guide-panel';
+/** Marks every place that runs tours: the Guide panel and the list view component. */
+export const RUNNER_ATTRIBUTE = 'data-open-editor-guide-runner';
 
 /** Named parts of the admin panel that tours can point to (target type "anchor"). */
 const UI_ANCHORS: Record<string, (root: Document) => Element | null | undefined> = {
@@ -8,6 +10,9 @@ const UI_ANCHORS: Record<string, (root: Document) => Element | null | undefined>
   'cm.locale': (root) => root.querySelector('main [role="combobox"][aria-label="Locales"]'),
   'cm.entryActions': (root) => root.querySelector('main button[type="submit"]')?.closest('aside'),
   'guide.panel': (root) => root.querySelector(`[${PANEL_ATTRIBUTE}]`),
+  // List view: the new entry link and the table; both independent of the admin language.
+  'cm.list.create': (root) => root.querySelector('main a[href*="/create"]'),
+  'cm.list.table': (root) => root.querySelector('main table'),
 };
 
 export const UI_ANCHOR_NAMES = Object.keys(UI_ANCHORS);
