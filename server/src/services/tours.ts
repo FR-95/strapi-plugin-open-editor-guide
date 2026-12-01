@@ -11,10 +11,19 @@ import { findReferenceProblems, type SchemaLookup } from '../tours/references';
 export const TOURS_FOLDER = join(PLUGIN_ID, 'tours');
 
 export const CONTENT_MANAGER_READ = 'plugin::content-manager.explorer.read';
+export const CONTENT_MANAGER_CREATE = 'plugin::content-manager.explorer.create';
 
 export interface PermissionChecker {
   can(action: string, subject?: string): boolean;
 }
+
+export type VisibleTour = Tour & {
+  contentTypeInfo: {
+    kind: 'collectionType' | 'singleType';
+    displayName: string;
+    canCreate: boolean;
+  };
+};
 
 const tours = ({ strapi }: { strapi: Core.Strapi }) => {
   let cached: Promise<TourCollection> | undefined;
@@ -57,12 +66,23 @@ const tours = ({ strapi }: { strapi: Core.Strapi }) => {
     return cached;
   };
 
-  /** Enabled tours of content types the user may read in the Content Manager. */
-  const listForUser = async (ability: PermissionChecker): Promise<Tour[]> => {
+  /** Enabled tours of content types the user may read, with what the admin needs to open them. */
+  const listForUser = async (ability: PermissionChecker): Promise<VisibleTour[]> => {
     const { tours: all } = await getAll();
     return all
       .filter((tour) => tour.enabled && ability.can(CONTENT_MANAGER_READ, tour.contentType))
-      .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+      .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+      .map((tour) => {
+        const model = strapi.contentTypes[tour.contentType as UID.ContentType];
+        return {
+          ...tour,
+          contentTypeInfo: {
+            kind: model?.kind === 'singleType' ? 'singleType' : 'collectionType',
+            displayName: model?.info?.displayName ?? tour.contentType,
+            canCreate: ability.can(CONTENT_MANAGER_CREATE, tour.contentType),
+          },
+        };
+      });
   };
 
   return { directory, getAll, listForUser };

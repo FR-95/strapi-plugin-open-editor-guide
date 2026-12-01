@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import type { Core } from '@strapi/strapi';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import tours, { CONTENT_MANAGER_READ, TOURS_FOLDER } from './tours';
+import tours, { CONTENT_MANAGER_CREATE, CONTENT_MANAGER_READ, TOURS_FOLDER } from './tours';
 
 let root: string;
 
@@ -47,8 +47,16 @@ const fakeStrapi = ({ development }: { development: boolean }) =>
     },
     dirs: { app: { src: join(root, 'src') }, dist: { src: join(root, 'dist', 'src') } },
     contentTypes: {
-      'api::article.article': { attributes: { title: { type: 'string' } } },
-      'api::page.page': { attributes: { title: { type: 'string' } } },
+      'api::article.article': {
+        kind: 'collectionType',
+        info: { displayName: 'Article' },
+        attributes: { title: { type: 'string' } },
+      },
+      'api::page.page': {
+        kind: 'singleType',
+        info: { displayName: 'Page' },
+        attributes: { title: { type: 'string' } },
+      },
     },
     components: {},
   }) as unknown as Core.Strapi;
@@ -118,5 +126,23 @@ describe('tours service', () => {
 
     expect(listed.map((tour) => tour.id)).toEqual(['first', 'second']);
     expect(await service.listForUser(canRead())).toEqual([]);
+  });
+
+  it('describes the content type and whether the user may create entries', async () => {
+    await writeTour('src', 'articles');
+    await writeTour('src', 'pages', { contentType: 'api::page.page' });
+    const service = tours({ strapi: fakeStrapi({ development: true }) });
+    const ability = {
+      can: (action: string, subject?: string) =>
+        action === CONTENT_MANAGER_READ ||
+        (action === CONTENT_MANAGER_CREATE && subject === 'api::article.article'),
+    };
+
+    const listed = await service.listForUser(ability);
+
+    expect(listed.map(({ id, contentTypeInfo }) => ({ id, ...contentTypeInfo }))).toEqual([
+      { id: 'articles', kind: 'collectionType', displayName: 'Article', canCreate: true },
+      { id: 'pages', kind: 'singleType', displayName: 'Page', canCreate: false },
+    ]);
   });
 });
