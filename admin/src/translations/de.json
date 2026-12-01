@@ -1,0 +1,10 @@
+{
+  "menu.label": "Geführte Touren",
+  "guides.title": "Geführte Touren",
+  "guides.subtitle": "Schritt-für-Schritt-Einführungen in die Inhalte, die Sie pflegen.",
+  "guides.empty": "Es sind noch keine Touren verfügbar.",
+  "settings.link": "Geführte Touren",
+  "settings.title": "Geführte Touren",
+  "settings.subtitle": "Touren für Ihre Redaktion erstellen und pflegen. Version {version}",
+  "settings.empty": "Noch keine Touren konfiguriert."
+}

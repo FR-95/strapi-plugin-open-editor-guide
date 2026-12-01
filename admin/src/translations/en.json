@@ -1,0 +1,10 @@
+{
+  "menu.label": "Guided Tours",
+  "guides.title": "Guided Tours",
+  "guides.subtitle": "Step-by-step introductions to the content you maintain.",
+  "guides.empty": "No tours are available yet.",
+  "settings.link": "Guided Tours",
+  "settings.title": "Guided Tours",
+  "settings.subtitle": "Create and maintain tours for your editors. Version {version}",
+  "settings.empty": "No tours configured yet."
+}
