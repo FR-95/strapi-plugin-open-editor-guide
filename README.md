@@ -38,7 +38,50 @@ export default () => ({
 
 Rebuild the admin panel (`npm run build`) and restart Strapi.
 
+## Tour files
+
+Each tour is one JSON file in `src/open-editor-guide/tours/`, named after its ID:
+
+```json
+{
+  "formatVersion": 1,
+  "id": "article-basics",
+  "kind": "contentType",
+  "contentType": "api::article.article",
+  "title": {
+    "en": "Writing an article",
+    "de": "Einen Artikel erfassen"
+  },
+  "autoStart": true,
+  "steps": [
+    {
+      "id": "title",
+      "target": {
+        "type": "field",
+        "field": "title"
+      },
+      "title": {
+        "en": "Title",
+        "de": "Titel"
+      },
+      "body": {
+        "en": "A short, precise title.",
+        "de": "Ein kurzer, präziser Titel."
+      }
+    }
+  ]
+}
+```
+
+- **Targets:** `field` (an attribute or a component path such as `seo.metaTitle`), `anchor` (a named part of the admin panel such as `cm.locale`), `selector` (a CSS selector) or `none` (a centered step).
+- **Optional fields:** `version` (raise it to show an auto-start tour again), `summary`, `category`, `position`, `enabled`, `autoStart`, `autoFields` (explain fields without an own step from the Content Manager configuration, default `true`) and `ignoredFields`.
+- **Texts** are plain text per admin language; they are never rendered as HTML.
+- **Loading:** in development mode the plugin reads the folder on every request. In production it reads the folder once at startup, from the build (`dist/src`) if present. TypeScript projects copy the files there if `tsconfig.json` includes `src/**/*.json`, as Strapi's default does.
+- **Validation:** an invalid file is skipped and logged at startup; fields that the content type does not have are logged as warnings. Strapi always starts.
+
 ## Permissions
+
+Editors see the tours of the content types they may read in the Content Manager; no extra permission is needed.
 
 Settings > Administration panel > Roles > Plugins > Open editor guide:
 
