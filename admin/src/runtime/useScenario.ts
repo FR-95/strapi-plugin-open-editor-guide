@@ -27,6 +27,9 @@ interface ScenarioOptions {
   onSave: (tour: Tour, status: ProgressStatus, step?: string) => void;
 }
 
+/** Counts runs across views: a remounted view starts the segment again and replaces the run. */
+let latestRun = 0;
+
 /** Runs the segment of the current scenario that belongs to this view (ADR 0008). */
 export const useScenario = ({ location, tours, ready, layout, onSave }: ScenarioOptions) => {
   const navigate = useNavigate();
@@ -77,6 +80,8 @@ export const useScenario = ({ location, tours, ready, layout, onSave }: Scenario
     writeScenario(running);
     setState(running);
     handled.current = `${state.tourId}:${state.segment}`;
+    latestRun += 1;
+    const thisRun = latestRun;
     if (state.segment === 0 && record) {
       onSave(tour, 'started');
     }
@@ -93,6 +98,9 @@ export const useScenario = ({ location, tours, ready, layout, onSave }: Scenario
       layout
     );
     runTour(steps, labels, (result) => {
+      if (result.stopped && thisRun !== latestRun) {
+        return;
+      }
       if (result.status === 'completed' && next) {
         const following = { ...running, segment: state.segment + 1 };
         writeScenario(following);
@@ -134,16 +142,19 @@ export const useScenario = ({ location, tours, ready, layout, onSave }: Scenario
 
 export type ScenarioControls = ReturnType<typeof useScenario>;
 
-/** Views can remount without the editor leaving them; stop only when no runner is left. */
+/**
+ * Views can remount without the editor leaving them, for example when Strapi adds the locale to
+ * the URL; stop only when the path changed and no runner is left.
+ */
 export const useStopTourOnLeave = () => {
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const path = window.location.pathname;
+    return () => {
       window.setTimeout(() => {
-        if (!document.querySelector(`[${RUNNER_ATTRIBUTE}]`)) {
+        if (window.location.pathname !== path && !document.querySelector(`[${RUNNER_ATTRIBUTE}]`)) {
           stopTour();
         }
       }, 0);
-    },
-    []
-  );
+    };
+  }, []);
 };

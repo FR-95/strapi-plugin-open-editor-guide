@@ -5,7 +5,7 @@ import { useIntl } from 'react-intl';
 
 import { useGuideData } from '../api';
 import { PANEL_ATTRIBUTE, RUNNER_ATTRIBUTE } from '../runtime/anchors';
-import { runTour } from '../runtime/engine';
+import { isTourActive, runTour } from '../runtime/engine';
 import { useTourLabels } from '../runtime/labels';
 import { PopoverStyles } from '../runtime/PopoverStyles';
 import { clearPreviewTour, peekPreviewTour, takePendingTour } from '../runtime/pending';
@@ -51,7 +51,7 @@ const TourList = ({ tours, progress, layout, preview, scenario, onSave }: TourLi
 
   // Decide once, when the layout is known: a preview from the builder, a use case tour that goes
   // on here (useScenario runs it), a tour started from the overview, else the first auto-start
-  // tour this user has not seen in its current version.
+  // tour this user has not seen in its current version. A remounted panel leaves a running tour.
   const decided = useRef(false);
   useEffect(() => {
     if (decided.current || !layout) {
@@ -67,6 +67,9 @@ const TourList = ({ tours, progress, layout, preview, scenario, onSave }: TourLi
       return;
     }
     const pending = takePendingTour(tours.map((tour) => tour.id));
+    if (isTourActive()) {
+      return;
+    }
     const tour =
       tours.find((candidate) => candidate.id === pending) ??
       tours.find(

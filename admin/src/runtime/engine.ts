@@ -23,11 +23,46 @@ export interface TourResult {
 }
 
 let active: Driver | undefined;
+/** A tour that waits for its view; stopping or replacing it ends it without a result. */
+let waiting: number | undefined;
 
-export const isTourActive = () => active?.isActive() === true;
+const cancelWaiting = () => {
+  window.clearInterval(waiting);
+  waiting = undefined;
+};
+
+export const isTourActive = () => waiting !== undefined || active?.isActive() === true;
 
 export const stopTour = () => {
+  cancelWaiting();
   active?.destroy();
+};
+
+const START_TIMEOUT = 1500;
+const START_INTERVAL = 100;
+
+/**
+ * driver.js offers Next only if the element of a later step exists when a popover opens, and it
+ * checks again for each popover. The Content Manager can render the form after the plugin is
+ * ready, so a tour starts once a later target is there, or after a short time if the view shows
+ * none of them.
+ */
+const whenTargetsPresent = (steps: RuntimeStep[], start: () => void) => {
+  const later = steps.slice(1);
+  const present = () =>
+    later.length === 0 ||
+    later.some((step) => step.target.type === 'none' || findTarget(step) !== undefined);
+  if (present()) {
+    start();
+    return;
+  }
+  const since = Date.now();
+  waiting = window.setInterval(() => {
+    if (present() || Date.now() - since >= START_TIMEOUT) {
+      cancelWaiting();
+      start();
+    }
+  }, START_INTERVAL);
 };
 
 /** Strapi re-renders the form between steps; resolve again, keep the last element while it is attached. */
@@ -62,8 +97,15 @@ export const runTour = (
   labels: TourLabels,
   onFinish: (result: TourResult) => void
 ) => {
-  active?.destroy();
+  stopTour();
+  whenTargetsPresent(steps, () => drive(steps, labels, onFinish));
+};
 
+const drive = (
+  steps: RuntimeStep[],
+  labels: TourLabels,
+  onFinish: (result: TourResult) => void
+) => {
   const driveSteps: DriveStep[] = steps.map((step, index) => ({
     element: step.target.type === 'none' ? undefined : elementOf(step),
     data: { id: step.id },
