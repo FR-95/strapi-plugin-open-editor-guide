@@ -1,0 +1,49 @@
+{
+  "kind": "collectionType",
+  "collectionName": "open_editor_guide_progress",
+  "info": {
+    "singularName": "progress",
+    "pluralName": "progress-entries",
+    "displayName": "Tour progress",
+    "description": "Tour progress per admin user. Managed by the Open Editor Guide plugin."
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "content-manager": {
+      "visible": false
+    },
+    "content-type-builder": {
+      "visible": false
+    }
+  },
+  "attributes": {
+    "user": {
+      "type": "integer",
+      "required": true
+    },
+    "tour": {
+      "type": "string",
+      "required": true,
+      "maxLength": 64
+    },
+    "tourVersion": {
+      "type": "integer",
+      "required": true
+    },
+    "status": {
+      "type": "enumeration",
+      "enum": [
+        "started",
+        "completed",
+        "dismissed"
+      ],
+      "required": true
+    },
+    "step": {
+      "type": "string",
+      "maxLength": 64
+    }
+  }
+}

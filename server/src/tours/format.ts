@@ -20,10 +20,12 @@ const CONTENT_TYPE_UID = /^(?:api|plugin)::[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]
 const ATTRIBUTE_PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
 const ANCHOR = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
 
-const id = z
+/** IDs of tours and steps; tour IDs are also file names. */
+export const idSchema = z
   .string()
   .max(64)
   .regex(ID, 'Use lowercase letters, digits and single hyphens, for example article-basics');
+const id = idSchema;
 
 const localizedText = (maxLength: number) =>
   z
