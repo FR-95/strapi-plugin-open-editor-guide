@@ -1,8 +1,8 @@
-import type { ContentTypeTour, Tour } from './types';
+import type { ContentTypeTour, HintsFile, TourFile } from './types';
 
 /** A tour started from the overview page; the edit view starts it after navigation. */
 const PENDING_KEY = 'open-editor-guide:pending-tour';
-/** An unsaved tour from the builder, run once in the edit view without saving progress. */
+/** An unsaved tour or hints file from the builder, shown once in the edit view without saving progress. */
 const PREVIEW_KEY = 'open-editor-guide:preview-tour';
 
 export const setPendingTour = (tourId: string) => {
@@ -27,7 +27,7 @@ export const takePendingTour = (candidates: string[]) => {
   return undefined;
 };
 
-export const setPreviewTour = (tour: Tour) => {
+export const setPreviewTour = (tour: TourFile) => {
   try {
     sessionStorage.setItem(PREVIEW_KEY, JSON.stringify(tour));
   } catch {
@@ -36,11 +36,11 @@ export const setPreviewTour = (tour: Tour) => {
 };
 
 /** The preview for this content type, if any; read during render, so it does not remove it. */
-export const peekPreviewTour = (contentType: string): ContentTypeTour | undefined => {
+export const peekPreviewTour = (contentType: string): ContentTypeTour | HintsFile | undefined => {
   try {
     const stored = sessionStorage.getItem(PREVIEW_KEY);
-    const tour = stored ? (JSON.parse(stored) as Tour) : undefined;
-    return tour?.kind === 'contentType' && tour.contentType === contentType ? tour : undefined;
+    const tour = stored ? (JSON.parse(stored) as TourFile) : undefined;
+    return tour && tour.kind !== 'scenario' && tour.contentType === contentType ? tour : undefined;
   } catch {
     return undefined;
   }

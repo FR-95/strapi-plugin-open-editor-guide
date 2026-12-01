@@ -13,9 +13,9 @@ import { ArrowDown, ArrowUp, Trash } from '@strapi/icons';
 import { useIntl } from 'react-intl';
 
 import { UI_ANCHOR_NAMES } from '../runtime/anchors';
-import type { Placement, ScenarioStep, StepLocation, StepTarget, TourStep } from '../runtime/types';
+import type { Placement, ScenarioStep, StepLocation, StepTarget } from '../runtime/types';
 import { getTranslation } from '../utils/getTranslation';
-import type { FieldOption } from './draft';
+import type { DraftItem, FieldOption } from './draft';
 import { LocalizedInput } from './LocalizedInput';
 import type { BuilderSchema } from './types';
 
@@ -43,7 +43,9 @@ const targetOf = (type: StepTarget['type'], fields: FieldOption[]): StepTarget =
 };
 
 interface StepEditorProps {
-  step: TourStep | ScenarioStep;
+  step: DraftItem;
+  /** Hints always point to an element and have an optional title. */
+  variant?: 'step' | 'hint';
   /** Content types for the location of use case steps. */
   contentTypes: BuilderSchema['contentTypes'];
   number: number;
@@ -51,13 +53,14 @@ interface StepEditorProps {
   languages: string[];
   fields: FieldOption[];
   disabled: boolean;
-  onChange: (step: TourStep | ScenarioStep) => void;
+  onChange: (step: DraftItem) => void;
   onMove: (offset: -1 | 1) => void;
   onRemove: () => void;
 }
 
 export const StepEditor = ({
   step,
+  variant = 'step',
   contentTypes,
   number,
   count,
@@ -72,6 +75,7 @@ export const StepEditor = ({
   const t = (id: string, defaultMessage: string, values?: Record<string, string | number>) =>
     formatMessage({ id: getTranslation(id), defaultMessage }, values);
   const { target } = step;
+  const isHint = variant === 'hint';
   const inListView = 'location' in step && step.location.view === 'list';
   const collectionTypes = contentTypes.filter((model) => model.kind === 'collectionType');
 
@@ -80,7 +84,9 @@ export const StepEditor = ({
       <Flex direction="column" alignItems="stretch" gap={4}>
         <Flex justifyContent="space-between" alignItems="center">
           <Typography tag="h3" variant="delta">
-            {t('builder.step', 'Step {number}', { number })}
+            {isHint
+              ? t('builder.hint', 'Hint {number}', { number })
+              : t('builder.step', 'Step {number}', { number })}
           </Typography>
           {disabled ? null : (
             <Flex gap={1}>
@@ -98,7 +104,14 @@ export const StepEditor = ({
               >
                 <ArrowDown />
               </IconButton>
-              <IconButton label={t('builder.step.remove', 'Remove step')} onClick={onRemove}>
+              <IconButton
+                label={
+                  isHint
+                    ? t('builder.hint.remove', 'Remove hint')
+                    : t('builder.step.remove', 'Remove step')
+                }
+                onClick={onRemove}
+              >
                 <Trash />
               </IconButton>
             </Flex>
@@ -174,13 +187,16 @@ export const StepEditor = ({
                 value={target.type}
                 disabled={disabled}
                 onChange={(value: string | number) =>
+                  // Hints are not offered "none", so a hint keeps a target with an element.
                   onChange({
                     ...step,
                     target: targetOf(String(value) as StepTarget['type'], fields),
-                  })
+                  } as DraftItem)
                 }
               >
-                {TARGET_TYPES.filter((type) => !(inListView && type === 'field')).map((type) => (
+                {TARGET_TYPES.filter(
+                  (type) => !(inListView && type === 'field') && !(isHint && type === 'none')
+                ).map((type) => (
                   <SingleSelectOption key={type} value={type}>
                     {t(`builder.target.${type}`, type)}
                   </SingleSelectOption>
@@ -268,7 +284,9 @@ export const StepEditor = ({
         </Grid.Root>
 
         <LocalizedInput
-          label={t('builder.step.title', 'Title')}
+          label={
+            isHint ? t('builder.hint.title', 'Title (optional)') : t('builder.step.title', 'Title')
+          }
           value={step.title}
           languages={languages}
           disabled={disabled}

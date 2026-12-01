@@ -78,7 +78,10 @@ const elementOf = (step: RuntimeStep) => {
 };
 
 /** Fills the popover with DOM nodes; driver.js only ever receives empty texts (ADR 0004, 0007). */
-const renderContent = (popover: PopoverDOM, step: RuntimeStep) => {
+export const renderContent = (
+  popover: PopoverDOM,
+  step: Pick<RuntimeStep, 'title' | 'body' | 'plainBody'>
+) => {
   popover.title.textContent = step.title;
   popover.title.style.display = step.title ? '' : 'none';
   if (step.body) {

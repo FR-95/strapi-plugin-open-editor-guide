@@ -63,6 +63,31 @@ export interface ScenarioTour extends TourBase {
 
 export type Tour = ContentTypeTour | ScenarioTour;
 
+/** A hint sits at an element of the edit view (ADR 0010). */
+export type HintTarget = Exclude<StepTarget, { type: 'none' }>;
+
+export interface Hint {
+  id: string;
+  target: HintTarget;
+  title?: LocalizedText;
+  body: LocalizedText;
+  placement?: Placement;
+}
+
+export interface HintsFile {
+  kind: 'hints';
+  id: string;
+  version: number;
+  contentType: string;
+  enabled: boolean;
+  roles?: string[];
+  hints: Hint[];
+  contentTypes?: Record<string, ContentTypeInfo>;
+}
+
+/** Every kind of file in the tours folder. */
+export type TourFile = Tour | HintsFile;
+
 export type ProgressStatus = 'started' | 'completed' | 'dismissed';
 
 export interface ProgressEntry {
@@ -70,6 +95,8 @@ export interface ProgressEntry {
   tourVersion: number;
   status: ProgressStatus;
   step: string | null;
+  /** Dismissed hints of a hints file. */
+  dismissed?: string[];
   updatedAt: string;
 }
 

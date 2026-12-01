@@ -2,6 +2,7 @@ import 'driver.js/dist/driver.css';
 import { createGlobalStyle } from 'styled-components';
 
 import { POPOVER_CLASS } from './engine';
+import { BEACON_CLASS } from './hints';
 
 interface Theme {
   colors: Record<string, string>;
@@ -16,6 +17,10 @@ const color = (name: string) => pick((theme) => theme.colors[name]);
 
 /** Overrides of driver.css with the colors of the current Strapi theme (light or dark). */
 export const PopoverStyles = createGlobalStyle`
+  .driver-hint.${BEACON_CLASS} {
+    --driver-hint-color: ${color('primary600')};
+  }
+
   .driver-popover.${POPOVER_CLASS} {
     min-width: 280px;
     max-width: 380px;

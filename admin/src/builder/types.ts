@@ -1,4 +1,4 @@
-import type { ContentTypeTour, ScenarioTour } from '../runtime/types';
+import type { ContentTypeTour, HintsFile, ScenarioTour } from '../runtime/types';
 
 /** A tour as stored in its file, edited in the builder. */
 interface FileFields {
@@ -8,7 +8,8 @@ interface FileFields {
 
 export type ContentTypeDraft = Omit<ContentTypeTour, 'contentTypes'> & FileFields;
 export type ScenarioDraft = Omit<ScenarioTour, 'contentTypes'> & FileFields;
-export type TourDraft = ContentTypeDraft | ScenarioDraft;
+export type HintsDraft = Omit<HintsFile, 'contentTypes'> & FileFields;
+export type TourDraft = ContentTypeDraft | ScenarioDraft | HintsDraft;
 
 export interface TourProblem {
   file: string;

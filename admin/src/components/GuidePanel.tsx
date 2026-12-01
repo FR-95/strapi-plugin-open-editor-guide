@@ -1,5 +1,5 @@
 import { Button, Flex, Typography } from '@strapi/design-system';
-import { ArrowClockwise, Play } from '@strapi/icons';
+import { ArrowClockwise, Eye, Play } from '@strapi/icons';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useIntl } from 'react-intl';
 
@@ -13,11 +13,13 @@ import { buildSteps } from '../runtime/steps';
 import { localize } from '../runtime/text';
 import type {
   ContentTypeTour,
+  HintsFile,
   LayoutField,
   ProgressEntry,
   ProgressStatus,
   Tour,
 } from '../runtime/types';
+import { useFieldHints } from '../runtime/useFieldHints';
 import { type ScenarioControls, useScenario, useStopTourOnLeave } from '../runtime/useScenario';
 import { useEditLayoutFields } from '../strapi/unstable';
 import { getTranslation } from '../utils/getTranslation';
@@ -30,11 +32,23 @@ interface TourListProps {
   progress: ProgressEntry[];
   layout: LayoutField[] | undefined;
   preview: ContentTypeTour | undefined;
+  /** Title of a tour or hints file previewed from the builder. */
+  previewTitle: string | undefined;
   scenario: ScenarioControls;
+  hints: ReturnType<typeof useFieldHints>;
   onSave: (tour: Tour, status: ProgressStatus, step?: string) => void;
 }
 
-const TourList = ({ tours, progress, layout, preview, scenario, onSave }: TourListProps) => {
+const TourList = ({
+  tours,
+  progress,
+  layout,
+  preview,
+  previewTitle,
+  scenario,
+  hints,
+  onSave,
+}: TourListProps) => {
   const { formatMessage, locale } = useIntl();
 
   const labels = useTourLabels();
@@ -86,14 +100,14 @@ const TourList = ({ tours, progress, layout, preview, scenario, onSave }: TourLi
     <div {...{ [PANEL_ATTRIBUTE]: '', [RUNNER_ATTRIBUTE]: '' }}>
       <PopoverStyles />
       <Flex direction="column" alignItems="stretch" gap={4}>
-        {preview ? (
+        {previewTitle ? (
           <Typography variant="pi" textColor="neutral600">
             {formatMessage(
               {
                 id: getTranslation('panel.preview'),
                 defaultMessage: 'Preview from the builder: {title}',
               },
-              { title: localize(preview.title, locale) }
+              { title: previewTitle }
             )}
           </Typography>
         ) : null}
@@ -159,15 +173,40 @@ const TourList = ({ tours, progress, layout, preview, scenario, onSave }: TourLi
             </Flex>
           );
         })}
+        {hints.count > 0 ? (
+          <Flex direction="column" alignItems="stretch" gap={2}>
+            <Typography variant="pi" textColor="neutral600">
+              {formatMessage({
+                id: getTranslation('panel.hints'),
+                defaultMessage: 'Dots next to fields open hints.',
+              })}
+            </Typography>
+            {hints.dismissed > 0 ? (
+              <Button variant="tertiary" startIcon={<Eye />} fullWidth onClick={hints.restore}>
+                {formatMessage(
+                  {
+                    id: getTranslation('panel.hintsRestore'),
+                    defaultMessage: 'Show hidden hints again ({count})',
+                  },
+                  { count: hints.dismissed }
+                )}
+              </Button>
+            ) : null}
+          </Flex>
+        ) : null}
       </Flex>
     </div>
   );
 };
 
 /** Side panel of the Content Manager edit view; renders nothing without a tour for the model. */
+/** A preview stores no progress; one shared empty list keeps the hints from restarting. */
+const NO_PROGRESS: ProgressEntry[] = [];
+
 export const GuidePanel = ({ model }: { model: string }) => {
-  const { formatMessage } = useIntl();
-  const { tours, progress, saveProgress } = useGuideData();
+  const { formatMessage, locale } = useIntl();
+  const { tours, hints, progress, saveProgress, saveDismissedHints, resetProgress } =
+    useGuideData();
   const layout = useEditLayoutFields(model);
   const forModel = useMemo(
     () =>
@@ -177,6 +216,30 @@ export const GuidePanel = ({ model }: { model: string }) => {
     [tours, model]
   );
   const preview = useMemo(() => peekPreviewTour(model), [model]);
+  const tourPreview = preview?.kind === 'contentType' ? preview : undefined;
+  const hintsPreview = preview?.kind === 'hints' ? preview : undefined;
+  const hintFiles = useMemo(
+    (): HintsFile[] =>
+      hintsPreview ? [hintsPreview] : (hints ?? []).filter((file) => file.contentType === model),
+    [hints, model, hintsPreview]
+  );
+  useEffect(() => {
+    if (hintsPreview) {
+      clearPreviewTour();
+    }
+  }, [hintsPreview]);
+  const fieldHints = useFieldHints({
+    files: hintFiles,
+    layout,
+    progress: hintsPreview ? NO_PROGRESS : progress,
+    onDismiss: hintsPreview ? undefined : saveDismissedHints,
+    onRestore: hintsPreview ? undefined : resetProgress,
+  });
+  const previewTitle = tourPreview
+    ? localize(tourPreview.title, locale)
+    : hintsPreview
+      ? formatMessage({ id: getTranslation('hints.title'), defaultMessage: 'Hints' })
+      : undefined;
   const scenario = useScenario({
     location: { view: 'edit', contentType: model },
     tours,
@@ -185,7 +248,7 @@ export const GuidePanel = ({ model }: { model: string }) => {
     onSave: saveProgress,
   });
 
-  if (forModel.length === 0 && !preview && !scenario.active) {
+  if (forModel.length === 0 && hintFiles.length === 0 && !preview && !scenario.active) {
     return null;
   }
   return {
@@ -196,8 +259,10 @@ export const GuidePanel = ({ model }: { model: string }) => {
         tours={forModel}
         progress={progress}
         layout={layout}
-        preview={preview}
+        preview={tourPreview}
+        previewTitle={previewTitle}
         scenario={scenario}
+        hints={fieldHints}
         onSave={saveProgress}
       />
     ),

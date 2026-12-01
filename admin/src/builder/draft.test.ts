@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   changeKind,
+  emptyHint,
   emptyStep,
   emptyTour,
   fieldOptions,
+  itemsOf,
   languagesOf,
   moveItem,
   stepsFromLayout,
@@ -89,7 +91,7 @@ describe('builder drafts', () => {
       steps: [{ id: 'title', title: { en: 'Title', de: 'Titel' }, body: { en: 'Body' } }],
     });
     expect(JSON.parse(JSON.stringify(payload))).not.toHaveProperty('summary');
-    expect(payload.steps[0]).not.toHaveProperty('placement');
+    expect('steps' in payload && payload.steps[0]).not.toHaveProperty('placement');
   });
 
   it('turns a draft into a runnable tour for the preview', () => {
@@ -144,20 +146,77 @@ describe('builder drafts', () => {
     const scenario = changeKind(draft(), 'scenario', 'api::global.global');
     expect(scenario).toMatchObject({ kind: 'scenario', title: { en: ' Article ', de: '' } });
     expect(scenario).not.toHaveProperty('contentType');
-    expect(scenario.steps[0]).toMatchObject({
+    expect(itemsOf(scenario)[0]).toMatchObject({
       id: 'title',
       location: { view: 'edit', contentType: 'api::article.article' },
     });
 
     const back = changeKind(scenario, 'contentType', 'api::global.global');
     expect(back).toMatchObject({ kind: 'contentType', contentType: 'api::article.article' });
-    expect(back.steps[0]).not.toHaveProperty('location');
+    expect(itemsOf(back)[0]).not.toHaveProperty('location');
   });
 
   it('previews a use case tour with the content types of its locations', () => {
     const scenario = changeKind(draft(), 'scenario', 'api::article.article');
     expect(toPreviewTour(scenario, schema).contentTypes).toEqual({
       'api::article.article': { kind: 'collectionType', displayName: 'Article', canCreate: true },
+    });
+  });
+
+  it('turns a tour into field hints, keeping steps with an element and their texts', () => {
+    const tour = draft({
+      steps: [
+        { id: 'intro', target: { type: 'none' }, title: { en: 'Hello' }, body: { en: 'Hi' } },
+        {
+          id: 'title',
+          target: { type: 'field', field: 'title' },
+          title: {},
+          body: { en: 'Short' },
+          placement: 'left',
+        },
+      ],
+    });
+    const hints = changeKind(tour, 'hints', 'api::global.global');
+
+    expect(hints).toEqual({
+      formatVersion: 1,
+      $schema: undefined,
+      id: ' article-basics ',
+      version: 1,
+      enabled: true,
+      roles: undefined,
+      kind: 'hints',
+      contentType: 'api::article.article',
+      hints: [
+        {
+          id: 'title',
+          target: { type: 'field', field: 'title' },
+          body: { en: 'Short' },
+          placement: 'left',
+        },
+      ],
+    });
+    expect(changeKind(hints, 'contentType', 'api::global.global')).toMatchObject({
+      kind: 'contentType',
+      contentType: 'api::article.article',
+      title: {},
+      steps: [{ id: 'title', title: {}, body: { en: 'Short' } }],
+    });
+  });
+
+  it('writes hints files without tour fields and leaves out an empty hint title', () => {
+    const hints = changeKind(draft(), 'hints', 'api::article.article');
+    const added = { ...emptyHint([], 'title'), body: { en: ' Body ' } };
+    expect(added.id).toBe('hint-1');
+    const payload = toPayload({ ...hints, hints: [{ ...added, title: { en: ' ' } }] } as never);
+    expect(payload).toEqual({
+      formatVersion: 1,
+      id: 'article-basics',
+      version: 1,
+      kind: 'hints',
+      contentType: 'api::article.article',
+      enabled: true,
+      hints: [{ id: 'hint-1', target: { type: 'field', field: 'title' }, body: { en: 'Body' } }],
     });
   });
 });

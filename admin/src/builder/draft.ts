@@ -1,10 +1,12 @@
 import type {
   ContentTypeInfo,
+  Hint,
+  HintTarget,
   LayoutField,
   LocalizedText,
   ScenarioStep,
   StepLocation,
-  Tour,
+  TourFile,
   TourStep,
 } from '../runtime/types';
 import type { BuilderSchema, ContentTypeDraft, SchemaAttribute, TourDraft } from './types';
@@ -27,16 +29,39 @@ export const emptyTour = (contentType = ''): ContentTypeDraft => ({
   steps: [],
 });
 
-/** A new step with a free ID; steps of a use case tour also get a location. */
-export const emptyStep = (steps: TourStep[], location?: StepLocation): TourStep | ScenarioStep => {
-  const ids = new Set(steps.map((step) => step.id));
-  let number = steps.length + 1;
-  while (ids.has(`step-${number}`)) {
+const freeId = (items: Array<{ id: string }>, prefix: string) => {
+  const ids = new Set(items.map((item) => item.id));
+  let number = items.length + 1;
+  while (ids.has(`${prefix}-${number}`)) {
     number += 1;
   }
-  const step: TourStep = { id: `step-${number}`, target: { type: 'none' }, title: {}, body: {} };
+  return `${prefix}-${number}`;
+};
+
+/** A new step with a free ID; steps of a use case tour also get a location. */
+export const emptyStep = (steps: TourStep[], location?: StepLocation): TourStep | ScenarioStep => {
+  const step: TourStep = {
+    id: freeId(steps, 'step'),
+    target: { type: 'none' },
+    title: {},
+    body: {},
+  };
   return location ? { ...step, location } : step;
 };
+
+/** A new hint with a free ID at a field; a hint always needs an element. */
+export const emptyHint = (hints: Hint[], field: string): Hint => ({
+  id: freeId(hints, 'hint'),
+  target: { type: 'field', field },
+  body: {},
+});
+
+/** The steps of a tour or the hints of a hints file, which the builder edits the same way. */
+export type DraftItem = TourStep | ScenarioStep | Hint;
+export const itemsOf = (draft: TourDraft): DraftItem[] =>
+  draft.kind === 'hints' ? draft.hints : draft.steps;
+export const withItems = (draft: TourDraft, items: DraftItem[]): TourDraft =>
+  (draft.kind === 'hints' ? { ...draft, hints: items } : { ...draft, steps: items }) as TourDraft;
 
 const plainStep = ({ id, target, title, body, placement }: TourStep): TourStep => ({
   id,
@@ -47,9 +72,10 @@ const plainStep = ({ id, target, title, body, placement }: TourStep): TourStep =
 });
 
 /**
- * Turns a draft into the other kind, keeping texts and steps: a use case tour starts with all
- * steps in the edit view of the former content type, a content type tour takes the content type
- * of the first step.
+ * Turns a draft into another kind, keeping texts, steps and hints where the kind has them: a use
+ * case tour starts with all steps in the edit view of the former content type, a content type tour
+ * or a hints file takes the content type of the first step. Hints need an element, so steps
+ * without one stay behind.
  */
 export const changeKind = (
   draft: TourDraft,
@@ -59,49 +85,61 @@ export const changeKind = (
   if (draft.kind === kind) {
     return draft;
   }
-  const {
-    formatVersion,
-    $schema,
-    id,
-    version,
-    title,
-    summary,
-    category,
-    position,
-    enabled,
-    roles,
-  } = draft;
-  const common = {
-    formatVersion,
-    $schema,
-    id,
-    version,
-    title,
-    summary,
-    category,
-    position,
-    enabled,
-    roles,
-  };
-  if (draft.kind === 'contentType') {
-    const location: StepLocation = {
-      view: 'edit',
-      contentType: draft.contentType || fallbackContentType,
-    };
+  const { formatVersion, $schema, id, version, enabled, roles } = draft;
+  const common = { formatVersion, $schema, id, version, enabled, roles };
+  const listing =
+    draft.kind === 'hints'
+      ? { title: {}, position: 0 }
+      : {
+          title: draft.title,
+          summary: draft.summary,
+          category: draft.category,
+          position: draft.position,
+        };
+  const contentType =
+    draft.kind === 'scenario'
+      ? (draft.steps[0]?.location.contentType ?? fallbackContentType)
+      : draft.contentType || fallbackContentType;
+  const steps: TourStep[] =
+    draft.kind === 'hints'
+      ? draft.hints.map(({ id: hintId, target, title, body, placement }) =>
+          plainStep({ id: hintId, target, title: title ?? {}, body, placement })
+        )
+      : draft.steps.map(plainStep);
+
+  if (kind === 'hints') {
     return {
       ...common,
-      kind: 'scenario',
-      steps: draft.steps.map((step) => ({ ...plainStep(step), location })),
+      kind,
+      contentType,
+      hints: steps.flatMap(({ id: stepId, target, title, body, placement }) =>
+        target.type === 'none'
+          ? []
+          : [
+              {
+                id: stepId,
+                target: target as HintTarget,
+                ...(Object.keys(title).length > 0 ? { title } : {}),
+                body,
+                ...(placement ? { placement } : {}),
+              },
+            ]
+      ),
     };
+  }
+  if (kind === 'scenario') {
+    const location: StepLocation = { view: 'edit', contentType };
+    return { ...common, ...listing, kind, steps: steps.map((step) => ({ ...step, location })) };
   }
   return {
     ...common,
-    kind: 'contentType',
-    contentType: draft.steps[0]?.location.contentType ?? fallbackContentType,
+    ...listing,
+    kind,
+    contentType,
     autoStart: false,
     autoFields: true,
     ignoredFields: [],
-    steps: draft.steps.map(plainStep),
+    steps,
   };
 };
 
@@ -117,12 +155,15 @@ export const moveItem = <T>(items: T[], index: number, offset: -1 | 1): T[] => {
 };
 
 export const languagesOf = (tour: TourDraft): string[] => {
-  const texts = [
-    tour.title,
-    tour.summary,
-    tour.category,
-    ...tour.steps.flatMap((step) => [step.title, step.body]),
-  ];
+  const texts =
+    tour.kind === 'hints'
+      ? tour.hints.flatMap((hint) => [hint.title, hint.body])
+      : [
+          tour.title,
+          tour.summary,
+          tour.category,
+          ...tour.steps.flatMap((step) => [step.title, step.body]),
+        ];
   return [...new Set([...DEFAULT_LANGUAGES, ...texts.flatMap((text) => Object.keys(text ?? {}))])];
 };
 
@@ -167,6 +208,26 @@ export const toPayload = (draft: TourDraft) => {
     id: draft.id.trim(),
     version: draft.version,
   };
+  const roles = draft.roles?.length ? { roles: draft.roles } : {};
+  if (draft.kind === 'hints') {
+    return {
+      ...head,
+      kind: draft.kind,
+      contentType: draft.contentType,
+      enabled: draft.enabled,
+      ...roles,
+      hints: draft.hints.map((hint) => {
+        const title = cleanText(hint.title);
+        return {
+          id: hint.id.trim(),
+          target: hint.target,
+          ...(title ? { title } : {}),
+          body: cleanText(hint.body) ?? {},
+          ...(hint.placement ? { placement: hint.placement } : {}),
+        };
+      }),
+    };
+  }
   const listing = {
     title: cleanText(draft.title) ?? {},
     summary: cleanText(draft.summary),
@@ -174,7 +235,6 @@ export const toPayload = (draft: TourDraft) => {
     position: draft.position,
     enabled: draft.enabled,
   };
-  const roles = draft.roles?.length ? { roles: draft.roles } : {};
   const stepOf = (step: TourStep) => ({
     id: step.id.trim(),
     ...('location' in step ? { location: step.location } : {}),
@@ -200,16 +260,16 @@ export const toPayload = (draft: TourDraft) => {
 };
 
 /** The draft as the runtime runs it, unsaved; use case tours also need their content types. */
-export const toPreviewTour = (draft: TourDraft, schema: BuilderSchema): Tour => {
+export const toPreviewTour = (draft: TourDraft, schema: BuilderSchema): TourFile => {
   const {
     $schema: _schema,
     formatVersion: _formatVersion,
     ...tour
   } = JSON.parse(JSON.stringify(toPayload(draft))) as TourDraft;
   const uids =
-    tour.kind === 'contentType'
-      ? [tour.contentType]
-      : [...new Set(tour.steps.map((step) => step.location.contentType))];
+    tour.kind === 'scenario'
+      ? [...new Set(tour.steps.map((step) => step.location.contentType))]
+      : [tour.contentType];
   const contentTypes: Record<string, ContentTypeInfo> = {};
   for (const uid of uids) {
     const model = schema.contentTypes.find((candidate) => candidate.uid === uid);
