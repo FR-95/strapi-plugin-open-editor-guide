@@ -5,7 +5,8 @@ import { useIntl } from 'react-intl';
 
 import { useGuideData } from '../api';
 import { PANEL_ATTRIBUTE } from '../runtime/anchors';
-import { runTour, stopTour, type TourLabels } from '../runtime/engine';
+import { runTour, stopTour } from '../runtime/engine';
+import { useTourLabels } from '../runtime/labels';
 import { PopoverStyles } from '../runtime/PopoverStyles';
 import { clearPreviewTour, peekPreviewTour, takePendingTour } from '../runtime/pending';
 import { buildSteps } from '../runtime/steps';
@@ -28,19 +29,7 @@ interface TourListProps {
 const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) => {
   const { formatMessage, locale } = useIntl();
 
-  const labels = useMemo<TourLabels>(
-    () => ({
-      next: formatMessage({ id: getTranslation('tour.next'), defaultMessage: 'Next' }),
-      previous: formatMessage({ id: getTranslation('tour.previous'), defaultMessage: 'Back' }),
-      done: formatMessage({ id: getTranslation('tour.done'), defaultMessage: 'Done' }),
-      close: formatMessage({ id: getTranslation('tour.close'), defaultMessage: 'Close tour' }),
-      progress: formatMessage(
-        { id: getTranslation('tour.progress'), defaultMessage: '{current} of {total}' },
-        { current: '{{current}}', total: '{{total}}' }
-      ),
-    }),
-    [formatMessage]
-  );
+  const labels = useTourLabels();
 
   const start = useCallback(
     (tour: Tour) => {

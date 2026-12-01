@@ -92,5 +92,18 @@
   "builder.placement.top": "Top",
   "builder.placement.right": "Right",
   "builder.placement.bottom": "Bottom",
-  "builder.placement.left": "Left"
+  "builder.placement.left": "Left",
+  "builderTour.start": "How tours work",
+  "builderTour.intro.title": "Building tours",
+  "builderTour.intro.body": "A tour guides editors step by step through the fields of a content type. This short tour shows how to create one.",
+  "builderTour.files.title": "Tours are code",
+  "builderTour.files.body": "Each tour is a file in `{folder}`. You change tours in development mode and deploy them with your code, like content types. In production this page is read-only.",
+  "builderTour.new.title": "Create a tour",
+  "builderTour.new.body": "Choose the content type, give the tour a title and add steps. Fields without an own step are explained automatically with their label and description from the Content Manager.",
+  "builderTour.list.title": "Your tours",
+  "builderTour.list.body": "Open a tour to change it. **Preview** shows it in the edit view, even before you save.",
+  "builderTour.code.title": "Writing tour files by hand",
+  "builderTour.code.body": "You can also write tour files in your code editor. With `\"$schema\"` pointing to `tour.schema.json` of the plugin package, the editor completes and checks them. Strapi reports invalid files and missing fields when it starts.",
+  "builderTour.again.title": "Any time again",
+  "builderTour.again.body": "You can start this tour here whenever you need it."
 }

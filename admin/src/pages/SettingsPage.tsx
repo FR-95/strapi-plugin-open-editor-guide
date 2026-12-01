@@ -1,16 +1,20 @@
 import { Alert, Button, EmptyStateLayout, Flex } from '@strapi/design-system';
-import { Plus } from '@strapi/icons';
+import { Information, Plus } from '@strapi/icons';
 import { Layouts, Page, useFetchClient, useRBAC } from '@strapi/strapi/admin';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useSearchParams } from 'react-router-dom';
 
 import { useBuilderData, waitForServer } from '../builder/api';
+import { builderAnchor, builderTourSteps } from '../builder/builderTour';
 import { TourEditor } from '../builder/TourEditor';
 import { TourTable } from '../builder/TourTable';
 import type { TourDraft } from '../builder/types';
 import { PERMISSIONS } from '../permissions';
 import { PLUGIN_ID } from '../pluginId';
+import { runTour, stopTour } from '../runtime/engine';
+import { useTourLabels } from '../runtime/labels';
+import { PopoverStyles } from '../runtime/PopoverStyles';
 import { getTranslation } from '../utils/getTranslation';
 
 const usePluginVersion = () => {
@@ -38,6 +42,8 @@ const Builder = () => {
     ...PERMISSIONS.deleteTours,
   ]);
   const version = usePluginVersion();
+  const labels = useTourLabels();
+  useEffect(() => () => stopTour(), []);
 
   if (failed) {
     return <Page.Error />;
@@ -90,10 +96,24 @@ const Builder = () => {
 
   const canCreate = overview.editable && permissions.canCreate;
   const createButton = canCreate ? (
-    <Button startIcon={<Plus />} onClick={() => setSearchParams({ new: '' })}>
+    <Button
+      startIcon={<Plus />}
+      onClick={() => setSearchParams({ new: '' })}
+      {...builderAnchor('builder.new')}
+    >
       {t('builder.new', 'New tour')}
     </Button>
   ) : undefined;
+  const startBuilderTour = () =>
+    runTour(
+      builderTourSteps(t, {
+        folder: overview.folder,
+        canCreate,
+        hasTours: overview.tours.length > 0,
+      }),
+      labels,
+      () => undefined
+    );
 
   return (
     <Page.Main>
@@ -108,28 +128,41 @@ const Builder = () => {
           }
         )}
         primaryAction={createButton}
+        secondaryAction={
+          <Button
+            variant="tertiary"
+            startIcon={<Information />}
+            onClick={startBuilderTour}
+            {...builderAnchor('builder.help')}
+          >
+            {t('builderTour.start', 'How tours work')}
+          </Button>
+        }
       />
       <Layouts.Content>
+        <PopoverStyles />
         <Flex direction="column" alignItems="stretch" gap={6}>
-          <Alert
-            closeLabel={t('builder.close', 'Close')}
-            title={
-              overview.editable
-                ? t('builder.editable.title', 'Development mode')
-                : t('builder.readOnly.title', 'Read only')
-            }
-          >
-            {overview.editable
-              ? t(
-                  'builder.editable',
-                  'Changes are saved as files in {folder}. Strapi restarts briefly after each save. Commit the files with your code.',
-                  { folder: overview.folder }
-                )
-              : t(
-                  'builder.readOnly',
-                  'Tours are edited in development mode and deployed with the code. Here you can view and preview them.'
-                )}
-          </Alert>
+          <div {...builderAnchor('builder.mode')}>
+            <Alert
+              closeLabel={t('builder.close', 'Close')}
+              title={
+                overview.editable
+                  ? t('builder.editable.title', 'Development mode')
+                  : t('builder.readOnly.title', 'Read only')
+              }
+            >
+              {overview.editable
+                ? t(
+                    'builder.editable',
+                    'Changes are saved as files in {folder}. Strapi restarts briefly after each save. Commit the files with your code.',
+                    { folder: overview.folder }
+                  )
+                : t(
+                    'builder.readOnly',
+                    'Tours are edited in development mode and deployed with the code. Here you can view and preview them.'
+                  )}
+            </Alert>
+          </div>
           {overview.problems.length > 0 ? (
             <Alert
               variant={
@@ -150,7 +183,9 @@ const Builder = () => {
             </Alert>
           ) : null}
           {overview.tours.length > 0 ? (
-            <TourTable overview={overview} schema={schema} onOpen={show} />
+            <div {...builderAnchor('builder.list')}>
+              <TourTable overview={overview} schema={schema} onOpen={show} />
+            </div>
           ) : (
             <EmptyStateLayout
               content={t('settings.empty', 'No tours configured yet.')}

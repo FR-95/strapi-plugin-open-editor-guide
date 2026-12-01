@@ -92,5 +92,18 @@
   "builder.placement.top": "Oben",
   "builder.placement.right": "Rechts",
   "builder.placement.bottom": "Unten",
-  "builder.placement.left": "Links"
+  "builder.placement.left": "Links",
+  "builderTour.start": "So funktionieren Touren",
+  "builderTour.intro.title": "Touren bauen",
+  "builderTour.intro.body": "Eine Tour führt die Redaktion Schritt für Schritt durch die Felder eines Inhaltstyps. Diese kurze Tour zeigt, wie Sie eine erstellen.",
+  "builderTour.files.title": "Touren sind Code",
+  "builderTour.files.body": "Jede Tour ist eine Datei in `{folder}`. Sie ändern Touren im Entwicklungsmodus und liefern sie mit dem Code aus, wie Content Types. In Produktion ist diese Seite schreibgeschützt.",
+  "builderTour.new.title": "Tour erstellen",
+  "builderTour.new.body": "Wählen Sie den Inhaltstyp, geben Sie der Tour einen Titel und fügen Sie Schritte hinzu. Felder ohne eigenen Schritt erklärt die Tour automatisch mit Label und Beschreibung aus dem Content Manager.",
+  "builderTour.list.title": "Ihre Touren",
+  "builderTour.list.body": "Öffnen Sie eine Tour, um sie zu ändern. Die **Vorschau** zeigt sie in der Bearbeitungsansicht, auch vor dem Speichern.",
+  "builderTour.code.title": "Tour-Dateien von Hand schreiben",
+  "builderTour.code.body": "Sie können Tour-Dateien auch im Code-Editor schreiben. Verweist `\"$schema\"` auf `tour.schema.json` aus dem Plugin-Paket, ergänzt und prüft der Editor sie. Ungültige Dateien und fehlende Felder meldet Strapi beim Start.",
+  "builderTour.again.title": "Jederzeit wieder",
+  "builderTour.again.body": "Diese Tour können Sie hier starten, wann immer Sie sie brauchen."
 }
