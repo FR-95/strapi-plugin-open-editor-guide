@@ -39,9 +39,19 @@
       "require": "./dist/server/index.js",
       "default": "./dist/server/index.js"
     },
-    "./tour.schema.json": "./tour.schema.json"
+    "./tour.schema.json": "./tour.schema.json",
+    "./cli": {
+      "source": "./server/src/cli/index.ts",
+      "import": "./dist/cli/index.mjs",
+      "require": "./dist/cli/index.js",
+      "default": "./dist/cli/index.js"
+    }
+  },
+  "bin": {
+    "open-editor-guide": "./bin/open-editor-guide.js"
   },
   "files": [
+    "bin",
     "dist",
     "tour.schema.json",
     "README.md",
