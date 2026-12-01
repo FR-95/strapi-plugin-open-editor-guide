@@ -15,5 +15,9 @@
   "tour.previous": "Zurück",
   "tour.done": "Fertig",
   "tour.close": "Tour schliessen",
-  "tour.progress": "{current} von {total}"
+  "tour.progress": "{current} von {total}",
+  "guides.started": "Begonnen",
+  "guides.reset": "Fortschritt zurücksetzen",
+  "guides.resetFailed": "Der Fortschritt konnte nicht zurückgesetzt werden.",
+  "guides.opensList": "Öffnet die Liste; die Tour startet im Eintrag, den Sie öffnen."
 }

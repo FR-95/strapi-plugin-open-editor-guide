@@ -32,6 +32,12 @@ export interface Tour {
   autoFields: boolean;
   ignoredFields: string[];
   steps: TourStep[];
+  /** Added by the server for the signed-in user. */
+  contentTypeInfo?: {
+    kind: 'collectionType' | 'singleType';
+    displayName: string;
+    canCreate: boolean;
+  };
 }
 
 export type ProgressStatus = 'started' | 'completed' | 'dismissed';

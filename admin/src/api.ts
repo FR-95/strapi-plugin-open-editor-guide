@@ -57,5 +57,11 @@ export const useGuideData = () => {
       .catch(() => undefined);
   }, []);
 
-  return { tours, progress, saveProgress };
+  /** Forgets the progress, so an auto-start tour opens again on the next visit. */
+  const resetProgress = useCallback(async (tour: Tour) => {
+    await getFetchClient().del(`${BASE}/progress/${tour.id}`);
+    setProgress((entries) => entries.filter((entry) => entry.tour !== tour.id));
+  }, []);
+
+  return { tours, progress, saveProgress, resetProgress };
 };
