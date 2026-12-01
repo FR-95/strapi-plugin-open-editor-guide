@@ -14,7 +14,8 @@ export const LIMITS = {
   bodyLength: 4000,
 } as const;
 
-const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Tour and step IDs; a tour ID is also the file name. */
+export const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LOCALE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/;
 const CONTENT_TYPE_UID = /^(?:api|plugin)::[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$/;
 const ATTRIBUTE_PATH = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*$/;
@@ -24,7 +25,10 @@ const ANCHOR = /^[a-z][a-zA-Z0-9]*(?:\.[a-z][a-zA-Z0-9]*)+$/;
 export const idSchema = z
   .string()
   .max(64)
-  .regex(ID, 'Use lowercase letters, digits and single hyphens, for example article-basics');
+  .regex(
+    ID_PATTERN,
+    'Use lowercase letters, digits and single hyphens, for example article-basics'
+  );
 const id = idSchema;
 
 const localizedText = (maxLength: number) =>

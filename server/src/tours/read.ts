@@ -15,7 +15,7 @@ export interface TourCollection {
   problems: TourProblem[];
 }
 
-const isMissing = (error: unknown) => {
+export const isMissing = (error: unknown) => {
   const code = (error as NodeJS.ErrnoException | undefined)?.code;
   return code === 'ENOENT' || code === 'ENOTDIR';
 };

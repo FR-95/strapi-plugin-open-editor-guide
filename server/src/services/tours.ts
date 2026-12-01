@@ -85,7 +85,9 @@ const tours = ({ strapi }: { strapi: Core.Strapi }) => {
       });
   };
 
-  return { directory, getAll, listForUser };
+  const checkReferences = (tour: Tour) => findReferenceProblems(tour, schema);
+
+  return { isDevelopment, directory, getAll, listForUser, checkReferences };
 };
 
 export type ToursService = ReturnType<typeof tours>;
