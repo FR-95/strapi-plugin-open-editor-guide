@@ -2,13 +2,12 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Core, UID } from '@strapi/strapi';
 
-import { PLUGIN_ID } from '../constants';
+import { PLUGIN_ID, TOURS_FOLDER } from '../constants';
 import { contentTypesOf, type Tour } from '../tours/format';
 import { readTourFiles, type TourCollection } from '../tours/read';
 import { findReferenceProblems, type SchemaLookup } from '../tours/references';
 
-/** Relative to the app's `src` folder (ADR 0006). */
-export const TOURS_FOLDER = join(PLUGIN_ID, 'tours');
+export { TOURS_FOLDER };
 
 export const CONTENT_MANAGER_READ = 'plugin::content-manager.explorer.read';
 export const CONTENT_MANAGER_CREATE = 'plugin::content-manager.explorer.create';

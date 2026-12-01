@@ -24,7 +24,7 @@ export const tourFileExists = async (directory: string, id: string) => {
 };
 
 /** Writes through a hidden temporary file, so neither readers nor the develop watcher see half a file. */
-export const writeTourFile = async (directory: string, tour: Tour) => {
+export const writeTourFile = async (directory: string, tour: Pick<Tour, 'id'>) => {
   const target = fileOf(directory, tour.id);
   const temporary = join(directory, `.${tour.id}.json.tmp`);
   await mkdir(directory, { recursive: true });

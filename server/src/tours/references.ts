@@ -44,48 +44,83 @@ const resolve = (
 const fieldProblem = (model: Model, path: string, schema: SchemaLookup) =>
   resolve(model, path.split('.'), schema, '');
 
-/** Finds content types and fields of a tour that the current schema does not have. The tour stays usable. */
-export const findReferenceProblems = (tour: Tour, schema: SchemaLookup): string[] => {
-  const problems: string[] = [];
+/** A field that a tour names, with the content type it belongs to. */
+export interface FieldReference {
+  /** Where the tour names it: `Step "title"` or `ignoredFields`. */
+  where: string;
+  contentType: string;
+  path: string;
+}
+
+/** A problem of a tour; field problems carry the reference, so a caller can suggest a fix. */
+export interface ReferenceIssue {
+  where?: string;
+  message: string;
+  field?: FieldReference;
+}
+
+export interface ReferenceOptions {
+  /** Content types that cannot be checked, such as those of plugins outside the project. */
+  skip?: (contentType: string) => boolean;
+}
+
+export const describeIssue = ({ where, message }: ReferenceIssue) =>
+  where ? `${where}: ${message}` : message;
+
+export const findReferenceIssues = (
+  tour: Tour,
+  schema: SchemaLookup,
+  { skip = () => false }: ReferenceOptions = {}
+): ReferenceIssue[] => {
+  const issues: ReferenceIssue[] = [];
+  const checkField = (model: Model, field: FieldReference) => {
+    const message = fieldProblem(model, field.path, schema);
+    if (message) {
+      issues.push({ where: field.where, message, field });
+    }
+  };
 
   if (tour.kind === 'scenario') {
     for (const step of tour.steps) {
       const where = `Step "${step.id}"`;
       const { contentType, view } = step.location;
+      if (skip(contentType)) {
+        continue;
+      }
       const model = schema.contentType(contentType);
       if (!model) {
-        problems.push(`${where}: Content type "${contentType}" does not exist`);
+        issues.push({ where, message: `Content type "${contentType}" does not exist` });
         continue;
       }
       if (view === 'list' && model.kind === 'singleType') {
-        problems.push(`${where}: "${contentType}" is a single type and has no list view`);
+        issues.push({ where, message: `"${contentType}" is a single type and has no list view` });
       }
-      const problem =
-        step.target.type === 'field' && fieldProblem(model, step.target.field, schema);
-      if (problem) {
-        problems.push(`${where}: ${problem}`);
+      if (step.target.type === 'field') {
+        checkField(model, { where, contentType, path: step.target.field });
       }
     }
-    return problems;
+    return issues;
   }
 
-  const model = schema.contentType(tour.contentType);
-  if (!model) {
-    return [`Content type "${tour.contentType}" does not exist`];
+  const { contentType } = tour;
+  if (skip(contentType)) {
+    return issues;
   }
-  const check = (path: string, where: string) => {
-    const problem = fieldProblem(model, path, schema);
-    if (problem) {
-      problems.push(`${where}: ${problem}`);
-    }
-  };
+  const model = schema.contentType(contentType);
+  if (!model) {
+    return [{ message: `Content type "${contentType}" does not exist` }];
+  }
   for (const step of tour.steps) {
     if (step.target.type === 'field') {
-      check(step.target.field, `Step "${step.id}"`);
+      checkField(model, { where: `Step "${step.id}"`, contentType, path: step.target.field });
     }
   }
-  for (const field of tour.ignoredFields) {
-    check(field, 'ignoredFields');
+  for (const path of tour.ignoredFields) {
+    checkField(model, { where: 'ignoredFields', contentType, path });
   }
-  return problems;
+  return issues;
 };
+
+/** Finds content types and fields of a tour that the current schema does not have. The tour stays usable. */
+export const findReferenceProblems = (tour: Tour, schema: SchemaLookup): string[] =>
+  findReferenceIssues(tour, schema).map(describeIssue);
