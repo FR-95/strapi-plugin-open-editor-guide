@@ -70,18 +70,27 @@ export const errorMessagesOf = (error: unknown): string[] => {
 const pause = (milliseconds: number) =>
   new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 
-/** strapi develop restarts after a tour file changes; wait until it answers again. */
-export const waitForServer = async () => {
-  await pause(1500);
-  for (let attempt = 0; attempt < 60; attempt += 1) {
-    try {
-      const response = await fetch('/_health', { cache: 'no-store' });
-      if (response.ok) {
-        return;
-      }
-    } catch {
-      // The server is still restarting.
-    }
+const isUp = async () => {
+  try {
+    return (await fetch('/_health', { cache: 'no-store' })).ok;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * strapi develop restarts shortly after a tour file changes, as after a Content-Type Builder
+ * change. Waits until the server has gone down and answers again; without a restart within
+ * five seconds (for example when the folder is not watched) it returns.
+ */
+export const waitForRestart = async () => {
+  let restarting = false;
+  for (let attempt = 0; attempt < 20 && !restarting; attempt += 1) {
+    await pause(250);
+    restarting = !(await isUp());
+  }
+  for (let attempt = 0; restarting && attempt < 120; attempt += 1) {
     await pause(1000);
+    restarting = !(await isUp());
   }
 };

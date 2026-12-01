@@ -29,6 +29,7 @@ import { getTranslation } from '../utils/getTranslation';
 import { deleteTour, errorMessagesOf, saveTour } from './api';
 import { emptyStep, emptyTour, fieldOptions, languagesOf, moveItem, toPreviewTour } from './draft';
 import { LocalizedInput } from './LocalizedInput';
+import { MessageLines } from './MessageLines';
 import { StepEditor } from './StepEditor';
 import type { BuilderOverview, BuilderSchema, TourDraft } from './types';
 
@@ -69,8 +70,7 @@ export const TourEditor = ({
   const [draft, setDraft] = useState<TourDraft>(() =>
     existing ? structuredClone(existing) : emptyTour(schema.contentTypes[0]?.uid)
   );
-  const [errors, setErrors] = useState<string[]>([]);
-  const [warnings, setWarnings] = useState<string[]>([]);
+  const [failure, setFailure] = useState<{ title: string; messages: string[] }>();
   const [saving, setSaving] = useState(false);
   // Stable React keys for steps: IDs change while typing, indexes change when steps move.
   const keyCounter = useRef(0);
@@ -100,6 +100,7 @@ export const TourEditor = ({
     () => fieldOptions(schema, draft.contentType),
     [schema, draft.contentType]
   );
+  const fileProblems = overview.problems.filter((problem) => problem.file === `${tourId}.json`);
   const update = (patch: Partial<TourDraft>) => setDraft((current) => ({ ...current, ...patch }));
 
   if (!isNew && !existing) {
@@ -117,18 +118,19 @@ export const TourEditor = ({
 
   const save = async () => {
     setSaving(true);
-    setErrors([]);
-    setWarnings([]);
+    setFailure(undefined);
     try {
       const result = await saveTour(draft, isNew);
-      setWarnings(result.meta.warnings);
       toggleNotification({
         type: 'success',
         message: t('builder.saved', 'Saved. Strapi restarts to load the change.'),
       });
       onSaved(result.data);
     } catch (error) {
-      setErrors(errorMessagesOf(error));
+      setFailure({
+        title: t('builder.saveFailed', 'The tour could not be saved.'),
+        messages: errorMessagesOf(error),
+      });
     } finally {
       setSaving(false);
     }
@@ -140,7 +142,10 @@ export const TourEditor = ({
       toggleNotification({ type: 'success', message: t('builder.deleted', 'Deleted.') });
       onDeleted(draft.id);
     } catch (error) {
-      setErrors(errorMessagesOf(error));
+      setFailure({
+        title: t('builder.deleteFailed', 'The tour could not be deleted.'),
+        messages: errorMessagesOf(error),
+      });
     }
   };
 
@@ -215,30 +220,18 @@ export const TourEditor = ({
                   )}
             </Alert>
           ) : null}
-          {errors.length > 0 ? (
-            <Alert
-              variant="danger"
-              closeLabel={t('builder.close', 'Close')}
-              title={t('builder.saveFailed', 'The tour could not be saved.')}
-            >
-              <ul>
-                {errors.map((message) => (
-                  <li key={message}>{message}</li>
-                ))}
-              </ul>
+          {failure ? (
+            <Alert variant="danger" closeLabel={t('builder.close', 'Close')} title={failure.title}>
+              <MessageLines messages={failure.messages} />
             </Alert>
           ) : null}
-          {warnings.length > 0 ? (
+          {fileProblems.length > 0 ? (
             <Alert
               variant="warning"
               closeLabel={t('builder.close', 'Close')}
-              title={t('builder.warnings', 'Saved with warnings')}
+              title={t('builder.warnings', 'Warnings for this tour')}
             >
-              <ul>
-                {warnings.map((message) => (
-                  <li key={message}>{message}</li>
-                ))}
-              </ul>
+              <MessageLines messages={fileProblems.map((problem) => problem.message)} />
             </Alert>
           ) : null}
 

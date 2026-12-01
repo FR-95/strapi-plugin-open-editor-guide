@@ -28,7 +28,7 @@
   "builder.save": "Save",
   "builder.saved": "Saved. Strapi restarts to load the change.",
   "builder.saveFailed": "The tour could not be saved.",
-  "builder.warnings": "Saved with warnings",
+  "builder.warnings": "Warnings for this tour",
   "builder.delete": "Delete",
   "builder.deleteConfirm": "Delete the tour file {file}? Editors no longer see the tour once the change is deployed.",
   "builder.deleted": "Deleted.",
@@ -105,5 +105,7 @@
   "builderTour.code.title": "Writing tour files by hand",
   "builderTour.code.body": "You can also write tour files in your code editor. With `\"$schema\"` pointing to `tour.schema.json` of the plugin package, the editor completes and checks them. Strapi reports invalid files and missing fields when it starts.",
   "builderTour.again.title": "Any time again",
-  "builderTour.again.body": "You can start this tour here whenever you need it."
+  "builderTour.again.body": "You can start this tour here whenever you need it.",
+  "builder.restarting": "Strapi restarts to load the change …",
+  "builder.deleteFailed": "The tour could not be deleted."
 }

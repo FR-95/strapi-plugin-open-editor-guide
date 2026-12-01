@@ -28,7 +28,7 @@
   "builder.save": "Speichern",
   "builder.saved": "Gespeichert. Strapi startet neu und lädt die Änderung.",
   "builder.saveFailed": "Die Tour konnte nicht gespeichert werden.",
-  "builder.warnings": "Mit Warnungen gespeichert",
+  "builder.warnings": "Warnungen zu dieser Tour",
   "builder.delete": "Löschen",
   "builder.deleteConfirm": "Tour-Datei {file} löschen? Die Redaktion sieht die Tour nicht mehr, sobald die Änderung ausgeliefert ist.",
   "builder.deleted": "Gelöscht.",
@@ -105,5 +105,7 @@
   "builderTour.code.title": "Tour-Dateien von Hand schreiben",
   "builderTour.code.body": "Sie können Tour-Dateien auch im Code-Editor schreiben. Verweist `\"$schema\"` auf `tour.schema.json` aus dem Plugin-Paket, ergänzt und prüft der Editor sie. Ungültige Dateien und fehlende Felder meldet Strapi beim Start.",
   "builderTour.again.title": "Jederzeit wieder",
-  "builderTour.again.body": "Diese Tour können Sie hier starten, wann immer Sie sie brauchen."
+  "builderTour.again.body": "Diese Tour können Sie hier starten, wann immer Sie sie brauchen.",
+  "builder.restarting": "Strapi startet neu und lädt die Änderung …",
+  "builder.deleteFailed": "Die Tour konnte nicht gelöscht werden."
 }

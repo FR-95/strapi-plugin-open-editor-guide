@@ -1,12 +1,13 @@
-import { Alert, Button, EmptyStateLayout, Flex } from '@strapi/design-system';
+import { Alert, Button, EmptyStateLayout, Flex, Loader, Typography } from '@strapi/design-system';
 import { Information, Plus } from '@strapi/icons';
 import { Layouts, Page, useFetchClient, useRBAC } from '@strapi/strapi/admin';
 import { useEffect, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { useSearchParams } from 'react-router-dom';
 
-import { useBuilderData, waitForServer } from '../builder/api';
+import { useBuilderData, waitForRestart } from '../builder/api';
 import { builderAnchor, builderTourSteps } from '../builder/builderTour';
+import { MessageLines } from '../builder/MessageLines';
 import { TourEditor } from '../builder/TourEditor';
 import { TourTable } from '../builder/TourTable';
 import type { TourDraft } from '../builder/types';
@@ -43,6 +44,7 @@ const Builder = () => {
   ]);
   const version = usePluginVersion();
   const labels = useTourLabels();
+  const [restarting, setRestarting] = useState(false);
   useEffect(() => () => stopTour(), []);
 
   if (failed) {
@@ -62,8 +64,26 @@ const Builder = () => {
   const creating = searchParams.has('new');
   const show = (id?: string) => setSearchParams(id ? { tour: id } : {});
   const reloadAfterRestart = () => {
-    void waitForServer().then(reload);
+    setRestarting(true);
+    void waitForRestart()
+      .then(reload)
+      .finally(() => setRestarting(false));
   };
+
+  if (restarting) {
+    const message = t('builder.restarting', 'Strapi restarts to load the change …');
+    return (
+      <Page.Main>
+        <Page.Title>{title}</Page.Title>
+        <Layouts.Content>
+          <Flex direction="column" alignItems="center" gap={4} paddingTop={10}>
+            <Loader>{message}</Loader>
+            <Typography>{message}</Typography>
+          </Flex>
+        </Layouts.Content>
+      </Page.Main>
+    );
+  }
 
   if (selected || creating) {
     return (
@@ -173,13 +193,9 @@ const Builder = () => {
               closeLabel={t('builder.close', 'Close')}
               title={t('builder.problems.title', 'Problems in tour files')}
             >
-              <ul>
-                {overview.problems.map((problem) => (
-                  <li key={`${problem.file}:${problem.message}`}>
-                    {`${problem.file}: ${problem.message}`}
-                  </li>
-                ))}
-              </ul>
+              <MessageLines
+                messages={overview.problems.map((problem) => `${problem.file}: ${problem.message}`)}
+              />
             </Alert>
           ) : null}
           {overview.tours.length > 0 ? (
