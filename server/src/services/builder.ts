@@ -106,8 +106,8 @@ const builder = ({ strapi }: { strapi: Core.Strapi }) => {
     };
   };
 
-  /** Content types and components that tours can point to. */
-  const schema = () => ({
+  /** Content types and components that tours can point to, and the roles they can target. */
+  const schema = async () => ({
     contentTypes: (Object.values(strapi.contentTypes) as ModelLike[])
       .filter(isShownInContentManager)
       .map((model) => ({
@@ -127,6 +127,14 @@ const builder = ({ strapi }: { strapi: Core.Strapi }) => {
         },
       ])
     ),
+    roles: (
+      (await strapi.db
+        .query('admin::role')
+        .findMany({ select: ['code', 'name'], orderBy: { name: 'asc' } })) as Array<{
+        code: string;
+        name: string;
+      }>
+    ).map(({ code, name }) => ({ code, name })),
   });
 
   const create = async (body: unknown): Promise<SaveResult> => {

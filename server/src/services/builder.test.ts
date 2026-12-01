@@ -53,6 +53,11 @@ const createBuilder = ({ development }: { development: boolean }) => {
       },
     },
     plugin: () => ({ service: (name: string) => services[name] }),
+    db: {
+      query: () => ({
+        findMany: async () => [{ code: 'strapi-editor', name: 'Editor', id: 2 }],
+      }),
+    },
   } as unknown as Core.Strapi;
   services.tours = tours({ strapi });
   services.builder = builder({ strapi });
@@ -140,8 +145,9 @@ describe('builder service in development mode', () => {
     await expect(service.remove('article-basics')).rejects.toBeInstanceOf(errors.NotFoundError);
   });
 
-  it('lists content types of the Content Manager without system fields', () => {
-    const schema = createBuilder({ development: true }).schema();
+  it('lists content types of the Content Manager without system fields, and the roles', async () => {
+    const schema = await createBuilder({ development: true }).schema();
+    expect(schema.roles).toEqual([{ code: 'strapi-editor', name: 'Editor' }]);
     expect(schema.contentTypes).toEqual([
       {
         uid: 'api::article.article',

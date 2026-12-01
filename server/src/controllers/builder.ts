@@ -9,8 +9,8 @@ const builder = ({ strapi }: { strapi: Core.Strapi }) => ({
     ctx.body = { data: await getBuilderService(strapi).overview() };
   },
 
-  schema(ctx: Context) {
-    ctx.body = { data: getBuilderService(strapi).schema() };
+  async schema(ctx: Context) {
+    ctx.body = { data: await getBuilderService(strapi).schema() };
   },
 
   async create(ctx: Context) {
