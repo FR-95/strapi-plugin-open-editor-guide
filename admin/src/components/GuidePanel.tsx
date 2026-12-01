@@ -11,7 +11,13 @@ import { PopoverStyles } from '../runtime/PopoverStyles';
 import { clearPreviewTour, peekPreviewTour, takePendingTour } from '../runtime/pending';
 import { buildSteps } from '../runtime/steps';
 import { localize } from '../runtime/text';
-import type { LayoutField, ProgressEntry, ProgressStatus, Tour } from '../runtime/types';
+import type {
+  ContentTypeTour,
+  LayoutField,
+  ProgressEntry,
+  ProgressStatus,
+  Tour,
+} from '../runtime/types';
 import { useEditLayoutFields } from '../strapi/unstable';
 import { getTranslation } from '../utils/getTranslation';
 
@@ -19,10 +25,10 @@ const isCurrent = (tour: Tour, entry: ProgressEntry) =>
   entry.tour === tour.id && entry.tourVersion >= tour.version;
 
 interface TourListProps {
-  tours: Tour[];
+  tours: ContentTypeTour[];
   progress: ProgressEntry[];
   layout: LayoutField[] | undefined;
-  preview: Tour | undefined;
+  preview: ContentTypeTour | undefined;
   onSave: (tour: Tour, status: ProgressStatus, step?: string) => void;
 }
 
@@ -32,7 +38,7 @@ const TourList = ({ tours, progress, layout, preview, onSave }: TourListProps) =
   const labels = useTourLabels();
 
   const start = useCallback(
-    (tour: Tour) => {
+    (tour: ContentTypeTour) => {
       onSave(tour, 'started');
       runTour(buildSteps(tour, layout, locale), labels, ({ status, step }) =>
         onSave(tour, status, step)
@@ -147,7 +153,10 @@ export const GuidePanel = ({ model }: { model: string }) => {
   const { tours, progress, saveProgress } = useGuideData();
   const layout = useEditLayoutFields(model);
   const forModel = useMemo(
-    () => (tours ?? []).filter((tour) => tour.contentType === model),
+    () =>
+      (tours ?? []).filter(
+        (tour): tour is ContentTypeTour => tour.kind === 'contentType' && tour.contentType === model
+      ),
     [tours, model]
   );
   const preview = useMemo(() => peekPreviewTour(model), [model]);

@@ -1,4 +1,4 @@
-import type { Tour } from './types';
+import type { ContentTypeTour, Tour } from './types';
 
 /** A tour started from the overview page; the edit view starts it after navigation. */
 const PENDING_KEY = 'open-editor-guide:pending-tour';
@@ -36,11 +36,11 @@ export const setPreviewTour = (tour: Tour) => {
 };
 
 /** The preview for this content type, if any; read during render, so it does not remove it. */
-export const peekPreviewTour = (contentType: string): Tour | undefined => {
+export const peekPreviewTour = (contentType: string): ContentTypeTour | undefined => {
   try {
     const stored = sessionStorage.getItem(PREVIEW_KEY);
     const tour = stored ? (JSON.parse(stored) as Tour) : undefined;
-    return tour?.contentType === contentType ? tour : undefined;
+    return tour?.kind === 'contentType' && tour.contentType === contentType ? tour : undefined;
   } catch {
     return undefined;
   }

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Core, UID } from '@strapi/strapi';
 
 import { PLUGIN_ID } from '../constants';
-import type { Tour } from '../tours/format';
+import { contentTypesOf, type Tour } from '../tours/format';
 import { readTourFiles, type TourCollection } from '../tours/read';
 import { findReferenceProblems, type SchemaLookup } from '../tours/references';
 
@@ -17,13 +17,21 @@ export interface PermissionChecker {
   can(action: string, subject?: string): boolean;
 }
 
-export type VisibleTour = Tour & {
-  contentTypeInfo: {
-    kind: 'collectionType' | 'singleType';
-    displayName: string;
-    canCreate: boolean;
-  };
-};
+/** The signed-in admin user, as far as tours are concerned. */
+export interface Viewer {
+  ability: PermissionChecker;
+  /** Codes of the user's admin roles, such as strapi-editor. */
+  roles: string[];
+}
+
+export interface ContentTypeInfo {
+  kind: 'collectionType' | 'singleType';
+  displayName: string;
+  canCreate: boolean;
+}
+
+/** A tour for the admin, with what it needs to open each content type of the tour. */
+export type VisibleTour = Tour & { contentTypes: Record<string, ContentTypeInfo> };
 
 const tours = ({ strapi }: { strapi: Core.Strapi }) => {
   let cached: Promise<TourCollection> | undefined;
@@ -66,23 +74,31 @@ const tours = ({ strapi }: { strapi: Core.Strapi }) => {
     return cached;
   };
 
-  /** Enabled tours of content types the user may read, with what the admin needs to open them. */
-  const listForUser = async (ability: PermissionChecker): Promise<VisibleTour[]> => {
+  /**
+   * Enabled tours for the user's roles whose content types the user may all read, with what the
+   * admin needs to open them.
+   */
+  const listForUser = async ({ ability, roles }: Viewer): Promise<VisibleTour[]> => {
     const { tours: all } = await getAll();
+    const forRoles = (tour: Tour) =>
+      !tour.roles?.length || tour.roles.some((code) => roles.includes(code));
+    const readable = (tour: Tour) =>
+      contentTypesOf(tour).every((uid) => ability.can(CONTENT_MANAGER_READ, uid));
+    const describe = (uid: string): ContentTypeInfo => {
+      const model = strapi.contentTypes[uid as UID.ContentType];
+      return {
+        kind: model?.kind === 'singleType' ? 'singleType' : 'collectionType',
+        displayName: model?.info?.displayName ?? uid,
+        canCreate: ability.can(CONTENT_MANAGER_CREATE, uid),
+      };
+    };
     return all
-      .filter((tour) => tour.enabled && ability.can(CONTENT_MANAGER_READ, tour.contentType))
+      .filter((tour) => tour.enabled && forRoles(tour) && readable(tour))
       .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
-      .map((tour) => {
-        const model = strapi.contentTypes[tour.contentType as UID.ContentType];
-        return {
-          ...tour,
-          contentTypeInfo: {
-            kind: model?.kind === 'singleType' ? 'singleType' : 'collectionType',
-            displayName: model?.info?.displayName ?? tour.contentType,
-            canCreate: ability.can(CONTENT_MANAGER_CREATE, tour.contentType),
-          },
-        };
-      });
+      .map((tour) => ({
+        ...tour,
+        contentTypes: Object.fromEntries(contentTypesOf(tour).map((uid) => [uid, describe(uid)])),
+      }));
   };
 
   const checkReferences = (tour: Tour) => findReferenceProblems(tour, schema);

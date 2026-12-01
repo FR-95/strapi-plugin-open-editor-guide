@@ -133,3 +133,69 @@ describe('findStructureProblem', () => {
     expect(findStructureProblem(minimalTour())).toBeUndefined();
   });
 });
+
+describe('parseTour with scenarios', () => {
+  const scenario = () => ({
+    formatVersion: 1,
+    id: 'website-setup',
+    kind: 'scenario',
+    title: { en: 'Set up the website' },
+    roles: ['strapi-editor'],
+    steps: [
+      {
+        id: 'site-name',
+        location: { view: 'edit', contentType: 'api::global.global' },
+        target: { type: 'field', field: 'siteName' },
+        title: { en: 'Site name' },
+        body: { en: 'Shown in the browser tab.' },
+      },
+      {
+        id: 'new-article',
+        location: { view: 'list', contentType: 'api::article.article' },
+        target: { type: 'anchor', anchor: 'cm.list.create' },
+        title: { en: 'New article' },
+        body: { en: 'Create the first article.' },
+      },
+    ],
+  });
+
+  it('accepts steps with locations and roles, without content type fields', () => {
+    const result = parseTour(scenario());
+    expect(result.success).toBe(true);
+    if (result.success && result.tour.kind === 'scenario') {
+      expect(result.tour.steps[1].location).toEqual({
+        view: 'list',
+        contentType: 'api::article.article',
+      });
+      expect(result.tour).not.toHaveProperty('autoFields');
+    }
+  });
+
+  it('requires a location for each step and at least one step', () => {
+    const tour = scenario();
+    const { location: _location, ...withoutLocation } = tour.steps[0];
+    expect(errorsOf({ ...tour, steps: [withoutLocation] })[0]).toMatch(/^steps\.0\.location:/);
+    expect(errorsOf({ ...tour, steps: [] })[0]).toMatch(/^steps:/);
+  });
+
+  it('keeps content type fields and locations apart', () => {
+    expect(errorsOf({ ...scenario(), contentType: 'api::article.article' })).toEqual([
+      expect.stringContaining('contentType'),
+    ]);
+    expect(errorsOf({ ...scenario(), autoStart: true })).toEqual([
+      expect.stringContaining('autoStart'),
+    ]);
+    const tour = minimalTour();
+    tour.steps = [
+      { ...tour.steps[0], location: scenario().steps[0].location },
+    ] as unknown as typeof tour.steps;
+    expect(errorsOf(tour)).toEqual([expect.stringContaining('location')]);
+  });
+
+  it('accepts only known views and role codes', () => {
+    const tour = scenario();
+    tour.steps[0].location = { view: 'settings', contentType: 'api::global.global' };
+    expect(errorsOf(tour)[0]).toMatch(/^steps\.0\.location\.view:/);
+    expect(errorsOf({ ...scenario(), roles: ['Editors'] })[0]).toMatch(/^roles\.0:/);
+  });
+});

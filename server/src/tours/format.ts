@@ -58,35 +58,74 @@ const target = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('none') }),
 ]);
 
-const step = z.strictObject({
-  id,
+const ROLE_CODE = /^[a-z0-9][a-z0-9-]*$/;
+
+const contentTypeUid = z
+  .string()
+  .max(200)
+  .regex(CONTENT_TYPE_UID, 'Use a content type UID such as api::article.article');
+
+const stepFields = {
   target,
   title: localizedText(LIMITS.titleLength),
   body: localizedText(LIMITS.bodyLength),
   placement: z.enum(['top', 'right', 'bottom', 'left']).optional(),
+};
+
+const step = z.strictObject({ id, ...stepFields });
+
+/** Where a step of a scenario tour runs: the edit view or the list view of a content type. */
+const location = z.strictObject({
+  view: z.enum(['edit', 'list']),
+  contentType: contentTypeUid,
+});
+
+const scenarioStep = z.strictObject({ id, location, ...stepFields });
+
+/** Fields of both kinds, in the order the builder writes them. */
+const head = {
+  $schema: z.string().max(500).optional(),
+  formatVersion: z.literal(FORMAT_VERSION),
+  id,
+  version: z.number().int().min(1).max(1_000_000).default(1),
+};
+
+const listing = {
+  title: localizedText(LIMITS.titleLength),
+  summary: localizedText(LIMITS.bodyLength).optional(),
+  category: localizedText(LIMITS.titleLength).optional(),
+  position: z.number().int().min(0).max(100_000).default(0),
+  enabled: z.boolean().default(true),
+};
+
+/** Admin role codes, such as strapi-editor; without them, every user who may read the content. */
+const roles = z
+  .array(z.string().max(100).regex(ROLE_CODE, 'Use an admin role code such as strapi-editor'))
+  .max(LIMITS.listItems)
+  .optional();
+
+const contentTypeTour = z.strictObject({
+  ...head,
+  kind: z.literal('contentType'),
+  contentType: contentTypeUid,
+  ...listing,
+  autoStart: z.boolean().default(false),
+  autoFields: z.boolean().default(true),
+  ignoredFields: z.array(attributePath).max(LIMITS.listItems).default([]),
+  roles,
+  steps: z.array(step).max(LIMITS.steps),
+});
+
+const scenarioTour = z.strictObject({
+  ...head,
+  kind: z.literal('scenario'),
+  ...listing,
+  roles,
+  steps: z.array(scenarioStep).min(1).max(LIMITS.steps),
 });
 
 export const tourSchema = z
-  .strictObject({
-    $schema: z.string().max(500).optional(),
-    formatVersion: z.literal(FORMAT_VERSION),
-    id,
-    version: z.number().int().min(1).max(1_000_000).default(1),
-    kind: z.literal('contentType'),
-    contentType: z
-      .string()
-      .max(200)
-      .regex(CONTENT_TYPE_UID, 'Use a content type UID such as api::article.article'),
-    title: localizedText(LIMITS.titleLength),
-    summary: localizedText(LIMITS.bodyLength).optional(),
-    category: localizedText(LIMITS.titleLength).optional(),
-    position: z.number().int().min(0).max(100_000).default(0),
-    enabled: z.boolean().default(true),
-    autoStart: z.boolean().default(false),
-    autoFields: z.boolean().default(true),
-    ignoredFields: z.array(attributePath).max(LIMITS.listItems).default([]),
-    steps: z.array(step).max(LIMITS.steps),
-  })
+  .discriminatedUnion('kind', [contentTypeTour, scenarioTour])
   .superRefine((tour, context) => {
     const seen = new Set<string>();
     tour.steps.forEach((current, index) => {
@@ -102,7 +141,17 @@ export const tourSchema = z
   });
 
 export type Tour = z.output<typeof tourSchema>;
-export type TourStep = Tour['steps'][number];
+export type ContentTypeTour = Extract<Tour, { kind: 'contentType' }>;
+export type ScenarioTour = Extract<Tour, { kind: 'scenario' }>;
+export type TourStep = ContentTypeTour['steps'][number];
+export type ScenarioStep = ScenarioTour['steps'][number];
+export type StepLocation = ScenarioStep['location'];
+
+/** Content types a tour points to: its own, or those of the locations of a scenario. */
+export const contentTypesOf = (tour: Tour): string[] =>
+  tour.kind === 'contentType'
+    ? [tour.contentType]
+    : [...new Set(tour.steps.map((current) => current.location.contentType))];
 
 export type ParseResult = { success: true; tour: Tour } | { success: false; errors: string[] };
 

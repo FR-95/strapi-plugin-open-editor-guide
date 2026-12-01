@@ -3,7 +3,7 @@ import { useIntl } from 'react-intl';
 
 import { localize } from '../runtime/text';
 import { getTranslation } from '../utils/getTranslation';
-import type { BuilderOverview, BuilderSchema } from './types';
+import type { BuilderOverview, BuilderSchema, TourDraft } from './types';
 
 interface TourTableProps {
   overview: BuilderOverview;
@@ -17,6 +17,11 @@ export const TourTable = ({ overview, schema, onOpen }: TourTableProps) => {
     formatMessage({ id: getTranslation(id), defaultMessage });
   const displayNameOf = (uid: string) =>
     schema.contentTypes.find((model) => model.uid === uid)?.displayName ?? uid;
+  /** A content type tour names its type; a scenario lists the types of its locations. */
+  const contentTypesOf = (tour: TourDraft) =>
+    tour.kind === 'contentType'
+      ? displayNameOf(tour.contentType)
+      : [...new Set(tour.steps.map((step) => displayNameOf(step.location.contentType)))].join(', ');
   const headers = [
     t('builder.table.tour', 'Tour'),
     t('builder.table.contentType', 'Content type'),
@@ -48,14 +53,16 @@ export const TourTable = ({ overview, schema, onOpen }: TourTableProps) => {
               </TextButton>
             </Td>
             <Td>
-              <Typography textColor="neutral800">{displayNameOf(tour.contentType)}</Typography>
+              <Typography textColor="neutral800">{contentTypesOf(tour)}</Typography>
             </Td>
             <Td>
               <Typography textColor="neutral800">{tour.steps.length}</Typography>
             </Td>
             <Td>
               <Typography textColor="neutral800">
-                {tour.autoStart ? t('builder.yes', 'Yes') : t('builder.no', 'No')}
+                {tour.kind === 'contentType' && tour.autoStart
+                  ? t('builder.yes', 'Yes')
+                  : t('builder.no', 'No')}
               </Typography>
             </Td>
             <Td>

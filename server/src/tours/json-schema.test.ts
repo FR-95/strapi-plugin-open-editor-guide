@@ -10,13 +10,17 @@ describe('tour JSON schema', () => {
     );
   });
 
-  it('describes the required fields and rejects unknown ones', () => {
+  it('describes both kinds with their required fields and rejects unknown ones', () => {
     const schema = tourJsonSchema() as {
-      required: string[];
-      additionalProperties: boolean;
-      properties: Record<string, { pattern?: string; default?: unknown }>;
+      oneOf: Array<{
+        required: string[];
+        additionalProperties: boolean;
+        properties: Record<string, { const?: string; pattern?: string; default?: unknown }>;
+      }>;
     };
-    expect(schema.required).toEqual([
+    const kind = (name: string) =>
+      schema.oneOf.find((option) => option.properties.kind.const === name);
+    expect(kind('contentType')?.required).toEqual([
       'formatVersion',
       'id',
       'kind',
@@ -24,8 +28,11 @@ describe('tour JSON schema', () => {
       'title',
       'steps',
     ]);
-    expect(schema.additionalProperties).toBe(false);
-    expect(schema.properties.id.pattern).toBe('^[a-z0-9]+(?:-[a-z0-9]+)*$');
-    expect(schema.properties.autoFields.default).toBe(true);
+    expect(kind('scenario')?.required).toEqual(['formatVersion', 'id', 'kind', 'title', 'steps']);
+    for (const option of schema.oneOf) {
+      expect(option.additionalProperties).toBe(false);
+      expect(option.properties.id.pattern).toBe('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+    expect(kind('contentType')?.properties.autoFields.default).toBe(true);
   });
 });

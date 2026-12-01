@@ -9,15 +9,17 @@ import { useGuideData } from '../api';
 import { editViewPath } from '../runtime/navigation';
 import { setPendingTour } from '../runtime/pending';
 import { localize } from '../runtime/text';
-import type { ProgressEntry, Tour } from '../runtime/types';
+import type { ContentTypeTour, ProgressEntry } from '../runtime/types';
 import { getTranslation } from '../utils/getTranslation';
 
 /** Without create permission the list opens; the tour starts in the entry the editor opens. */
-const startPathOf = (tour: Tour) =>
-  editViewPath(tour.contentType, tour.contentTypeInfo?.kind, tour.contentTypeInfo?.canCreate);
+const startPathOf = (tour: ContentTypeTour) => {
+  const info = tour.contentTypes?.[tour.contentType];
+  return editViewPath(tour.contentType, info?.kind, info?.canCreate);
+};
 
 interface TourCardProps {
-  tour: Tour;
+  tour: ContentTypeTour;
   entry: ProgressEntry | undefined;
   onStart: () => void;
   onReset: () => void;
@@ -29,14 +31,15 @@ const TourCard = ({ tour, entry, onStart, onReset }: TourCardProps) => {
     formatMessage({ id: getTranslation(id), defaultMessage });
   const completed = entry?.status === 'completed';
   const summary = localize(tour.summary, locale);
-  const opensList = tour.contentTypeInfo?.canCreate === false;
+  const info = tour.contentTypes?.[tour.contentType];
+  const opensList = info?.canCreate === false;
 
   return (
     <Box padding={6} background="neutral0" hasRadius shadow="tableShadow" height="100%">
       <Flex direction="column" alignItems="stretch" gap={4} height="100%">
         <Flex direction="column" alignItems="flex-start" gap={2}>
           <Typography variant="sigma" textColor="neutral600">
-            {tour.contentTypeInfo?.displayName ?? tour.contentType}
+            {info?.displayName ?? tour.contentType}
           </Typography>
           <Typography tag="h3" variant="delta">
             {localize(tour.title, locale)}
@@ -84,20 +87,23 @@ const GuidesPage = () => {
   });
 
   const groups = useMemo(() => {
-    const byCategory = new Map<string, Tour[]>();
+    const byCategory = new Map<string, ContentTypeTour[]>();
     for (const tour of tours ?? []) {
+      if (tour.kind !== 'contentType') {
+        continue;
+      }
       const category = localize(tour.category, locale) ?? '';
       byCategory.set(category, [...(byCategory.get(category) ?? []), tour]);
     }
     return [...byCategory.entries()];
   }, [tours, locale]);
 
-  const start = (tour: Tour) => {
+  const start = (tour: ContentTypeTour) => {
     setPendingTour(tour.id);
     navigate(startPathOf(tour));
   };
 
-  const reset = (tour: Tour) => {
+  const reset = (tour: ContentTypeTour) => {
     resetProgress(tour).catch(() =>
       toggleNotification({
         type: 'danger',

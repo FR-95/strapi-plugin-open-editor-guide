@@ -10,7 +10,7 @@ import {
   toPayload,
   toPreviewTour,
 } from './draft';
-import type { BuilderSchema, TourDraft } from './types';
+import type { BuilderSchema, ContentTypeDraft } from './types';
 
 const schema: BuilderSchema = {
   contentTypes: [
@@ -34,7 +34,7 @@ const schema: BuilderSchema = {
   },
 };
 
-const draft = (overrides: Partial<TourDraft> = {}): TourDraft => ({
+const draft = (overrides: Partial<ContentTypeDraft> = {}): ContentTypeDraft => ({
   ...emptyTour('api::article.article'),
   id: ' article-basics ',
   title: { en: ' Article ', de: '' },

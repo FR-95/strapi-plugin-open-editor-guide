@@ -1,10 +1,10 @@
 import type { LayoutField, LocalizedText, Tour, TourStep } from '../runtime/types';
-import type { BuilderSchema, SchemaAttribute, TourDraft } from './types';
+import type { BuilderSchema, ContentTypeDraft, SchemaAttribute, TourDraft } from './types';
 
 /** Languages offered in the builder in addition to those a tour already has. */
 export const DEFAULT_LANGUAGES = ['en', 'de'];
 
-export const emptyTour = (contentType = ''): TourDraft => ({
+export const emptyTour = (contentType = ''): ContentTypeDraft => ({
   formatVersion: 1,
   id: '',
   version: 1,
@@ -83,29 +83,44 @@ const cleanText = (text: LocalizedText | undefined) => {
 };
 
 /** The file content: trimmed texts without empty languages, optional texts left out when empty. */
-export const toPayload = (draft: TourDraft) => ({
-  ...(draft.$schema ? { $schema: draft.$schema } : {}),
-  formatVersion: draft.formatVersion,
-  id: draft.id.trim(),
-  version: draft.version,
-  kind: draft.kind,
-  contentType: draft.contentType,
-  title: cleanText(draft.title) ?? {},
-  summary: cleanText(draft.summary),
-  category: cleanText(draft.category),
-  position: draft.position,
-  enabled: draft.enabled,
-  autoStart: draft.autoStart,
-  autoFields: draft.autoFields,
-  ignoredFields: draft.ignoredFields,
-  steps: draft.steps.map((step) => ({
+export const toPayload = (draft: TourDraft) => {
+  const head = {
+    ...(draft.$schema ? { $schema: draft.$schema } : {}),
+    formatVersion: draft.formatVersion,
+    id: draft.id.trim(),
+    version: draft.version,
+  };
+  const listing = {
+    title: cleanText(draft.title) ?? {},
+    summary: cleanText(draft.summary),
+    category: cleanText(draft.category),
+    position: draft.position,
+    enabled: draft.enabled,
+  };
+  const roles = draft.roles?.length ? { roles: draft.roles } : {};
+  const stepOf = (step: TourStep) => ({
     id: step.id.trim(),
+    ...('location' in step ? { location: step.location } : {}),
     target: step.target,
     title: cleanText(step.title) ?? {},
     body: cleanText(step.body) ?? {},
     ...(step.placement ? { placement: step.placement } : {}),
-  })),
-});
+  });
+  if (draft.kind === 'scenario') {
+    return { ...head, kind: draft.kind, ...listing, ...roles, steps: draft.steps.map(stepOf) };
+  }
+  return {
+    ...head,
+    kind: draft.kind,
+    contentType: draft.contentType,
+    ...listing,
+    autoStart: draft.autoStart,
+    autoFields: draft.autoFields,
+    ignoredFields: draft.ignoredFields,
+    ...roles,
+    steps: draft.steps.map(stepOf),
+  };
+};
 
 /** The draft as the runtime runs it, for a preview without saving. */
 export const toPreviewTour = (draft: TourDraft): Tour => {

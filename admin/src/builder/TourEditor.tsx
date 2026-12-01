@@ -41,10 +41,10 @@ import {
 import { LocalizedInput } from './LocalizedInput';
 import { MessageLines } from './MessageLines';
 import { StepEditor } from './StepEditor';
-import type { BuilderOverview, BuilderSchema, TourDraft } from './types';
+import type { BuilderOverview, BuilderSchema, ContentTypeDraft, TourDraft } from './types';
 
 interface LayoutStepsButtonProps {
-  draft: TourDraft;
+  draft: ContentTypeDraft;
   onAdd: (steps: TourStep[]) => void;
 }
 
@@ -115,8 +115,10 @@ export const TourEditor = ({
   const { toggleNotification } = useNotification();
 
   const isNew = tourId === undefined;
-  const existing = overview.tours.find((tour) => tour.id === tourId);
-  const [draft, setDraft] = useState<TourDraft>(() =>
+  const existing = overview.tours.find(
+    (tour): tour is ContentTypeDraft => tour.id === tourId && tour.kind === 'contentType'
+  );
+  const [draft, setDraft] = useState<ContentTypeDraft>(() =>
     existing ? structuredClone(existing) : emptyTour(schema.contentTypes[0]?.uid)
   );
   const [failure, setFailure] = useState<{ title: string; messages: string[] }>();
@@ -151,7 +153,8 @@ export const TourEditor = ({
     [schema, draft.contentType]
   );
   const fileProblems = overview.problems.filter((problem) => problem.file === `${tourId}.json`);
-  const update = (patch: Partial<TourDraft>) => setDraft((current) => ({ ...current, ...patch }));
+  const update = (patch: Partial<ContentTypeDraft>) =>
+    setDraft((current) => ({ ...current, ...patch }));
 
   if (!isNew && !existing) {
     return (

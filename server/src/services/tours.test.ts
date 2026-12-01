@@ -62,8 +62,11 @@ const fakeStrapi = ({ development }: { development: boolean }) =>
   }) as unknown as Core.Strapi;
 
 const canRead = (...uids: string[]) => ({
-  can: (action: string, subject?: string) =>
-    action === CONTENT_MANAGER_READ && subject !== undefined && uids.includes(subject),
+  ability: {
+    can: (action: string, subject?: string) =>
+      action === CONTENT_MANAGER_READ && subject !== undefined && uids.includes(subject),
+  },
+  roles: ['strapi-editor'],
 });
 
 describe('tours service', () => {
@@ -128,7 +131,7 @@ describe('tours service', () => {
     expect(await service.listForUser(canRead())).toEqual([]);
   });
 
-  it('describes the content type and whether the user may create entries', async () => {
+  it('describes the content types and whether the user may create entries', async () => {
     await writeTour('src', 'articles');
     await writeTour('src', 'pages', { contentType: 'api::page.page' });
     const service = tours({ strapi: fakeStrapi({ development: true }) });
@@ -138,11 +141,64 @@ describe('tours service', () => {
         (action === CONTENT_MANAGER_CREATE && subject === 'api::article.article'),
     };
 
-    const listed = await service.listForUser(ability);
+    const listed = await service.listForUser({ ability, roles: [] });
 
-    expect(listed.map(({ id, contentTypeInfo }) => ({ id, ...contentTypeInfo }))).toEqual([
-      { id: 'articles', kind: 'collectionType', displayName: 'Article', canCreate: true },
-      { id: 'pages', kind: 'singleType', displayName: 'Page', canCreate: false },
+    expect(listed.map(({ id, contentTypes }) => ({ id, contentTypes }))).toEqual([
+      {
+        id: 'articles',
+        contentTypes: {
+          'api::article.article': {
+            kind: 'collectionType',
+            displayName: 'Article',
+            canCreate: true,
+          },
+        },
+      },
+      {
+        id: 'pages',
+        contentTypes: {
+          'api::page.page': { kind: 'singleType', displayName: 'Page', canCreate: false },
+        },
+      },
     ]);
+  });
+
+  it('shows tours with roles only to users with one of them', async () => {
+    await writeTour('src', 'for-editors', { roles: ['strapi-editor'] });
+    await writeTour('src', 'for-authors', { roles: ['strapi-author'] });
+    await writeTour('src', 'for-everyone');
+    const service = tours({ strapi: fakeStrapi({ development: true }) });
+
+    const listed = await service.listForUser(canRead('api::article.article'));
+
+    expect(listed.map((tour) => tour.id).sort()).toEqual(['for-editors', 'for-everyone']);
+  });
+
+  it('shows a scenario only to users who may read all of its content types', async () => {
+    await writeTour('src', 'setup', {
+      kind: 'scenario',
+      contentType: undefined,
+      steps: [
+        {
+          id: 'page',
+          location: { view: 'edit', contentType: 'api::page.page' },
+          target: { type: 'none' },
+          title: { en: 'Page' },
+          body: { en: 'B' },
+        },
+        {
+          id: 'articles',
+          location: { view: 'list', contentType: 'api::article.article' },
+          target: { type: 'none' },
+          title: { en: 'Articles' },
+          body: { en: 'B' },
+        },
+      ],
+    });
+    const service = tours({ strapi: fakeStrapi({ development: true }) });
+
+    expect(await service.listForUser(canRead('api::article.article'))).toEqual([]);
+    const [scenario] = await service.listForUser(canRead('api::article.article', 'api::page.page'));
+    expect(Object.keys(scenario.contentTypes)).toEqual(['api::page.page', 'api::article.article']);
   });
 });

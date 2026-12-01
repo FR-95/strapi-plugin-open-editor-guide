@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildSteps } from './steps';
 import { localize } from './text';
-import type { LayoutField, Tour, TourStep } from './types';
+import type { ContentTypeTour, LayoutField, TourStep } from './types';
 
 const step = (id: string, target: TourStep['target']): TourStep => ({
   id,
@@ -11,7 +11,7 @@ const step = (id: string, target: TourStep['target']): TourStep => ({
   body: { en: `Body ${id}` },
 });
 
-const tour = (steps: TourStep[], overrides: Partial<Tour> = {}): Tour => ({
+const tour = (steps: TourStep[], overrides: Partial<ContentTypeTour> = {}): ContentTypeTour => ({
   id: 'article-basics',
   version: 1,
   kind: 'contentType',

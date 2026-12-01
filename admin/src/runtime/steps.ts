@@ -1,5 +1,5 @@
 import { localize } from './text';
-import type { LayoutField, RuntimeStep, Tour } from './types';
+import type { ContentTypeTour, LayoutField, RuntimeStep } from './types';
 
 const topLevelField = (step: RuntimeStep) =>
   step.target.type === 'field' ? step.target.field.split('.')[0] : undefined;
@@ -11,7 +11,7 @@ const topLevelField = (step: RuntimeStep) =>
  * the tour file is kept.
  */
 export const buildSteps = (
-  tour: Tour,
+  tour: ContentTypeTour,
   layout: LayoutField[] | undefined,
   locale: string
 ): RuntimeStep[] => {

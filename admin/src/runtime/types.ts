@@ -18,27 +18,50 @@ export interface TourStep {
   placement?: Placement;
 }
 
-export interface Tour {
+/** Where a step of a scenario tour runs. */
+export interface StepLocation {
+  view: 'edit' | 'list';
+  contentType: string;
+}
+
+export interface ScenarioStep extends TourStep {
+  location: StepLocation;
+}
+
+export interface ContentTypeInfo {
+  kind: 'collectionType' | 'singleType';
+  displayName: string;
+  canCreate: boolean;
+}
+
+interface TourBase {
   id: string;
   version: number;
-  kind: 'contentType';
-  contentType: string;
   title: LocalizedText;
   summary?: LocalizedText;
   category?: LocalizedText;
   position: number;
   enabled: boolean;
+  roles?: string[];
+  /** Added by the server for the signed-in user: each content type the tour points to. */
+  contentTypes?: Record<string, ContentTypeInfo>;
+}
+
+export interface ContentTypeTour extends TourBase {
+  kind: 'contentType';
+  contentType: string;
   autoStart: boolean;
   autoFields: boolean;
   ignoredFields: string[];
   steps: TourStep[];
-  /** Added by the server for the signed-in user. */
-  contentTypeInfo?: {
-    kind: 'collectionType' | 'singleType';
-    displayName: string;
-    canCreate: boolean;
-  };
 }
+
+export interface ScenarioTour extends TourBase {
+  kind: 'scenario';
+  steps: ScenarioStep[];
+}
+
+export type Tour = ContentTypeTour | ScenarioTour;
 
 export type ProgressStatus = 'started' | 'completed' | 'dismissed';
 

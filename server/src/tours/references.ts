@@ -6,6 +6,7 @@ interface Attribute {
 }
 
 interface Model {
+  kind?: string;
   attributes: Record<string, Attribute>;
 }
 
@@ -40,16 +41,40 @@ const resolve = (
   return `"${path}" has no nested fields`;
 };
 
-/** Finds fields of a tour that the current schema does not have. The tour stays usable. */
+const fieldProblem = (model: Model, path: string, schema: SchemaLookup) =>
+  resolve(model, path.split('.'), schema, '');
+
+/** Finds content types and fields of a tour that the current schema does not have. The tour stays usable. */
 export const findReferenceProblems = (tour: Tour, schema: SchemaLookup): string[] => {
+  const problems: string[] = [];
+
+  if (tour.kind === 'scenario') {
+    for (const step of tour.steps) {
+      const where = `Step "${step.id}"`;
+      const { contentType, view } = step.location;
+      const model = schema.contentType(contentType);
+      if (!model) {
+        problems.push(`${where}: Content type "${contentType}" does not exist`);
+        continue;
+      }
+      if (view === 'list' && model.kind === 'singleType') {
+        problems.push(`${where}: "${contentType}" is a single type and has no list view`);
+      }
+      const problem =
+        step.target.type === 'field' && fieldProblem(model, step.target.field, schema);
+      if (problem) {
+        problems.push(`${where}: ${problem}`);
+      }
+    }
+    return problems;
+  }
+
   const model = schema.contentType(tour.contentType);
   if (!model) {
     return [`Content type "${tour.contentType}" does not exist`];
   }
-
-  const problems: string[] = [];
   const check = (path: string, where: string) => {
-    const problem = resolve(model, path.split('.'), schema, '');
+    const problem = fieldProblem(model, path, schema);
     if (problem) {
       problems.push(`${where}: ${problem}`);
     }

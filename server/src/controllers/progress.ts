@@ -4,7 +4,8 @@ import type { Context } from 'koa';
 
 import { parseProgressInput, parseTourId } from '../progress/input';
 import { getProgressService } from '../services/progress';
-import { getToursService, type PermissionChecker } from '../services/tours';
+import { getToursService } from '../services/tours';
+import { viewerOf } from './viewer';
 
 /** The user always comes from the session, never from the request. */
 const userIdOf = (ctx: Context) => (ctx.state.user as { id: number }).id;
@@ -17,9 +18,7 @@ const progress = ({ strapi }: { strapi: Core.Strapi }) => ({
   async save(ctx: Context) {
     const tour = parseTourId(ctx.params.tour);
     const input = parseProgressInput(ctx.request.body);
-    const visible = await getToursService(strapi).listForUser(
-      ctx.state.userAbility as PermissionChecker
-    );
+    const visible = await getToursService(strapi).listForUser(viewerOf(ctx));
     if (!visible.some((candidate) => candidate.id === tour)) {
       throw new errors.NotFoundError('Tour not found');
     }

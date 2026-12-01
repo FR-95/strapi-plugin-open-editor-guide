@@ -1,7 +1,14 @@
-import type { Tour } from '../runtime/types';
+import type { ContentTypeTour, ScenarioTour } from '../runtime/types';
 
 /** A tour as stored in its file, edited in the builder. */
-export type TourDraft = Omit<Tour, 'contentTypeInfo'> & { formatVersion: number; $schema?: string };
+interface FileFields {
+  formatVersion: number;
+  $schema?: string;
+}
+
+export type ContentTypeDraft = Omit<ContentTypeTour, 'contentTypes'> & FileFields;
+export type ScenarioDraft = Omit<ScenarioTour, 'contentTypes'> & FileFields;
+export type TourDraft = ContentTypeDraft | ScenarioDraft;
 
 export interface TourProblem {
   file: string;

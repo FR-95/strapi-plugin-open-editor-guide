@@ -74,3 +74,55 @@ describe('findReferenceProblems', () => {
     ]);
   });
 });
+
+describe('findReferenceProblems for scenarios', () => {
+  const models: Record<string, { kind: string; attributes: Record<string, { type: string }> }> = {
+    'api::article.article': { kind: 'collectionType', attributes: { title: { type: 'string' } } },
+    'api::global.global': { kind: 'singleType', attributes: { siteName: { type: 'string' } } },
+  };
+  const scenarioSchema: SchemaLookup = {
+    contentType: (uid) => models[uid],
+    component: () => undefined,
+  };
+
+  const scenario = (steps: Array<{ view: string; contentType: string; field?: string }>): Tour => {
+    const result = parseTour({
+      formatVersion: 1,
+      id: 'setup',
+      kind: 'scenario',
+      title: { en: 'Setup' },
+      steps: steps.map(({ view, contentType, field }, index) => ({
+        id: `step-${index}`,
+        location: { view, contentType },
+        target: field ? { type: 'field', field } : { type: 'none' },
+        title: { en: 'Title' },
+        body: { en: 'Body' },
+      })),
+    });
+    if (!result.success) {
+      throw new Error(result.errors.join('\n'));
+    }
+    return result.tour;
+  };
+
+  it('checks fields against the content type of each location', () => {
+    const tour = scenario([
+      { view: 'edit', contentType: 'api::global.global', field: 'siteName' },
+      { view: 'edit', contentType: 'api::article.article', field: 'siteName' },
+    ]);
+    expect(findReferenceProblems(tour, scenarioSchema)).toEqual([
+      'Step "step-1": Field "siteName" does not exist',
+    ]);
+  });
+
+  it('reports missing content types and list views of single types', () => {
+    const tour = scenario([
+      { view: 'list', contentType: 'api::global.global' },
+      { view: 'edit', contentType: 'api::page.page' },
+    ]);
+    expect(findReferenceProblems(tour, scenarioSchema)).toEqual([
+      'Step "step-0": "api::global.global" is a single type and has no list view',
+      'Step "step-1": Content type "api::page.page" does not exist',
+    ]);
+  });
+});
