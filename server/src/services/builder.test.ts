@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Core } from '@strapi/strapi';
@@ -26,7 +26,7 @@ const createBuilder = ({ development }: { development: boolean }) => {
     config: {
       get: (key: string, fallback: unknown) => (key === 'autoReload' ? development : fallback),
     },
-    dirs: { app: { src: join(root, 'src') }, dist: { src: join(root, 'dist', 'src') } },
+    dirs: { app: { root, src: join(root, 'src') }, dist: { src: join(root, 'dist', 'src') } },
     contentTypes: {
       'api::article.article': {
         uid: 'api::article.article',
@@ -77,6 +77,25 @@ const tourBody = (overrides: Record<string, unknown> = {}) => ({
 });
 
 describe('builder service in development mode', () => {
+  it('points new tour files to the installed JSON schema', async () => {
+    const schemaFolder = join(root, 'node_modules', 'strapi-plugin-open-editor-guide');
+    await mkdir(schemaFolder, { recursive: true });
+    await writeFile(join(schemaFolder, 'tour.schema.json'), '{}');
+    const service = createBuilder({ development: true });
+
+    await service.create(tourBody());
+    await service.create(tourBody({ id: 'own-schema', $schema: './custom.json' }));
+
+    const read = async (id: string) =>
+      JSON.parse(await readFile(join(sourceFolder(), `${id}.json`), 'utf8'));
+    const created = await read('article-basics');
+    expect(created.$schema).toBe(
+      '../../../node_modules/strapi-plugin-open-editor-guide/tour.schema.json'
+    );
+    expect(Object.keys(created)[0]).toBe('$schema');
+    expect((await read('own-schema')).$schema).toBe('./custom.json');
+  });
+
   it('creates a tour file with the defaults and reports unknown fields', async () => {
     const service = createBuilder({ development: true });
     const result = await service.create(

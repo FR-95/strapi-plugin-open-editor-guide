@@ -1,9 +1,12 @@
-import { posix } from 'node:path';
+import { existsSync } from 'node:fs';
+import { dirname, join, posix, relative, sep } from 'node:path';
 import type { Core } from '@strapi/strapi';
 import { errors } from '@strapi/utils';
 
+import pkg from '../../../package.json';
 import { PLUGIN_ID } from '../constants';
 import { LIMITS, parseTour, type Tour } from '../tours/format';
+import { JSON_SCHEMA_FILE } from '../tours/json-schema';
 import { deleteTourFile, tourFileExists, writeTourFile } from '../tours/write';
 import { getToursService } from './tours';
 
@@ -77,6 +80,19 @@ const builder = ({ strapi }: { strapi: Core.Strapi }) => {
     return result.tour;
   };
 
+  /** Relative path from the tour folder to tour.schema.json, found like Node finds packages. */
+  const schemaReference = () => {
+    for (let directory = strapi.dirs.app.root; ; directory = dirname(directory)) {
+      const candidate = join(directory, 'node_modules', pkg.name, JSON_SCHEMA_FILE);
+      if (existsSync(candidate)) {
+        return relative(tours().directory(), candidate).split(sep).join('/');
+      }
+      if (dirname(directory) === directory) {
+        return undefined;
+      }
+    }
+  };
+
   const saved = (tour: Tour): SaveResult => ({ tour, warnings: tours().checkReferences(tour) });
 
   /** All tours, including disabled ones, with the problems of the tour files. */
@@ -115,10 +131,12 @@ const builder = ({ strapi }: { strapi: Core.Strapi }) => {
 
   const create = async (body: unknown): Promise<SaveResult> => {
     assertEditable();
-    const tour = parse(body);
-    if (await tourFileExists(tours().directory(), tour.id)) {
-      throw new errors.ApplicationError(`A tour with the ID "${tour.id}" exists already`);
+    const parsed = parse(body);
+    if (await tourFileExists(tours().directory(), parsed.id)) {
+      throw new errors.ApplicationError(`A tour with the ID "${parsed.id}" exists already`);
     }
+    const reference = parsed.$schema ? undefined : schemaReference();
+    const tour = reference ? { $schema: reference, ...parsed } : parsed;
     await writeTourFile(tours().directory(), tour);
     return saved(tour);
   };

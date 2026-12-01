@@ -38,10 +38,12 @@
       "import": "./dist/server/index.mjs",
       "require": "./dist/server/index.js",
       "default": "./dist/server/index.js"
-    }
+    },
+    "./tour.schema.json": "./tour.schema.json"
   },
   "files": [
     "dist",
+    "tour.schema.json",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
@@ -53,7 +55,8 @@
     "verify": "strapi-plugin verify",
     "typecheck": "tsc -p admin/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "schema": "vitest run --update --testNamePattern \"matches the published tour.schema.json\""
   },
   "dependencies": {
     "driver.js": "1.14.0"
