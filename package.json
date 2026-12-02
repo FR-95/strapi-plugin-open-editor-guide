@@ -1,6 +1,6 @@
 {
   "name": "strapi-plugin-open-editor-guide",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Guided tours and field hints for editors in the Strapi 5 admin panel: per content type and per use case, kept as code, built on driver.js.",
   "keywords": [
     "strapi",
