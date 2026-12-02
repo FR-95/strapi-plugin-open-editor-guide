@@ -8,7 +8,7 @@ export const progressInputSchema = z.strictObject({
   tourVersion: z.number().int().min(1).max(1_000_000),
   status: z.enum(PROGRESS_STATUSES),
   step: idSchema.nullable().optional(),
-  /** Hints the user dismissed, for a hints file (ADR 0010). */
+  /** Hints the user dismissed, for a hints file. */
   dismissed: z.array(idSchema).max(LIMITS.steps).optional(),
 });
 

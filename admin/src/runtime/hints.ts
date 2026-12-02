@@ -24,7 +24,7 @@ export const hintTargetExists = (hint: RuntimeHint) => elementOf(hint) !== undef
 const beaconClass = (hint: RuntimeHint) => `${BEACON_CLASS}-${hint.key.replace(':', '--')}`;
 
 /**
- * Shows a beacon at each hint target (ADR 0010). driver.js only gets empty texts; the plugin
+ * Shows a beacon at each hint target. driver.js only gets empty texts; the plugin
  * fills the popover with DOM nodes and names the beacons. Strapi re-renders the form, so the
  * beacons follow when a target element is replaced. Returns a function that removes them.
  */

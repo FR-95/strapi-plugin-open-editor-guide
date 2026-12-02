@@ -30,7 +30,7 @@ interface ScenarioOptions {
 /** Counts runs across views: a remounted view starts the segment again and replaces the run. */
 let latestRun = 0;
 
-/** Runs the segment of the current scenario that belongs to this view (ADR 0008). */
+/** Runs the segment of the current scenario that belongs to this view. */
 export const useScenario = ({ location, tours, ready, layout, onSave }: ScenarioOptions) => {
   const navigate = useNavigate();
   const { formatMessage, locale } = useIntl();

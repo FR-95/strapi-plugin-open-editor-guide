@@ -144,7 +144,7 @@ const applyRenames = async (directory: string, tour: TourFile, renames: Rename[]
   await writeTourFile(directory, { ...raw, id: tour.id });
 };
 
-/** Checks the tour files of a project against its schema files, without starting Strapi (ADR 0009). */
+/** Checks the tour files of a project against its schema files, without starting Strapi. */
 export const runCheck = async ({ dir, base, fix = false }: CheckOptions): Promise<CheckResult> => {
   if (fix && !base) {
     throw new UsageError('--fix needs --base: renames are found by comparing with a Git revision');

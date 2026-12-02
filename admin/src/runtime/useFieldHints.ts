@@ -19,7 +19,7 @@ interface FieldHintOptions {
   onRestore?: (file: HintsFile) => Promise<void>;
 }
 
-/** Shows the hints of the edit view once its form is there (ADR 0010). */
+/** Shows the hints of the edit view once its form is there. */
 export const useFieldHints = ({
   files,
   layout,

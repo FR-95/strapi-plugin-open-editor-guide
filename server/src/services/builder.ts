@@ -10,7 +10,7 @@ import { JSON_SCHEMA_FILE } from '../tours/json-schema';
 import { deleteTourFile, tourFileExists, writeTourFile } from '../tours/write';
 import { getToursService } from './tours';
 
-/** Shown to integrators; the folder is fixed (ADR 0006). */
+/** Shown to integrators; the folder is fixed. */
 export const TOURS_SOURCE_FOLDER = posix.join('src', PLUGIN_ID, 'tours');
 
 const SYSTEM_ATTRIBUTES = new Set([

@@ -144,7 +144,7 @@ const hint = z.strictObject({
   placement,
 });
 
-/** Hints at fields of one edit view (ADR 0010); not a tour, but kept and edited like one. */
+/** Hints at fields of one edit view; not a tour, but kept and edited like one. */
 const hintsFile = z.strictObject({
   ...head,
   kind: z.literal('hints'),

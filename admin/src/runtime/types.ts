@@ -63,7 +63,7 @@ export interface ScenarioTour extends TourBase {
 
 export type Tour = ContentTypeTour | ScenarioTour;
 
-/** A hint sits at an element of the edit view (ADR 0010). */
+/** A hint sits at an element of the edit view. */
 export type HintTarget = Exclude<StepTarget, { type: 'none' }>;
 
 export interface Hint {

@@ -1,6 +1,6 @@
 /**
  * The Markdown subset of tour texts: paragraphs, line breaks, lists, **bold**, *italic*, `code`
- * and links. It is turned into DOM nodes and never parsed as HTML (ADR 0004).
+ * and links. It is turned into DOM nodes and never parsed as HTML.
  */
 
 export type Inline =
