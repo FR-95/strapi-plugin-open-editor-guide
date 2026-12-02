@@ -60,7 +60,8 @@
   "packages": {
     ".": {
       "package-name": "strapi-plugin-open-editor-guide",
-      "changelog-path": "CHANGELOG.md"
+      "changelog-path": "CHANGELOG.md",
+      "initial-version": "0.1.0"
     }
   }
 }
