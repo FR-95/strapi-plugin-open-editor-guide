@@ -45,6 +45,24 @@ const findByName = (main: Element, name: string) => {
   return climb(control, main, (node) => node.querySelector('label') !== null) ?? control;
 };
 
+/**
+ * The first element with a control can be the header row of a media field, above its assets.
+ * The field reaches as far as ancestors in the same column without another label.
+ */
+const widen = (start: Element, main: Element) => {
+  const labels = (node: Element) => node.querySelectorAll('label').length;
+  const width = (node: Element) => Math.round(node.getBoundingClientRect().width);
+  let field = start;
+  for (
+    let parent = field.parentElement;
+    parent && parent !== main && labels(parent) === labels(field) && width(parent) === width(field);
+    parent = parent.parentElement
+  ) {
+    field = parent;
+  }
+  return field;
+};
+
 /** Media fields and filled dynamic zones have no named control, only a label or heading. */
 const findByLabel = (main: Element, label: string) => {
   const wanted = normalizeLabel(label);
@@ -58,7 +76,8 @@ const findByLabel = (main: Element, label: string) => {
   }
   const hasOwnControl = (node: Element) =>
     [...node.querySelectorAll(CONTROLS)].some((control) => !heading.contains(control));
-  return climb(heading, main, hasOwnControl) ?? heading;
+  const header = climb(heading, main, hasOwnControl);
+  return header ? widen(header, main) : heading;
 };
 
 /** An empty dynamic zone shows only its "Add a component to <label>" button. */
