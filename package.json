@@ -90,7 +90,7 @@
     "@types/react-dom": "18.3.7",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "react-intl": "6.6.2",
+    "react-intl": "12.2.1",
     "react-router-dom": "6.30.6",
     "styled-components": "6.7.0",
     "typescript": "5.9.3",
