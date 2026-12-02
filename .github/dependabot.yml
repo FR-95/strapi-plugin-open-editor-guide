@@ -1,0 +1,45 @@
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Supply-chain guard: most malicious releases are detected and unpublished within days.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    versioning-strategy: increase
+    # Runtime dependency updates are "fix(deps)" and produce a patch release; development ones do not.
+    commit-message:
+      prefix: fix
+      prefix-development: chore
+      include: scope
+    groups:
+      # Strapi packages move together. The design system, icons and react-intl must keep the versions
+      # that @strapi/admin depends on; a second copy breaks the admin's React contexts.
+      strapi:
+        patterns:
+          - "@strapi/*"
+          - react-intl
+      tooling:
+        dependency-type: development
+        exclude-patterns:
+          - "@strapi/*"
+          - react-intl
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns:
+          - "*"

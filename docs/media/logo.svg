@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>Open Editor Guide</title>
+  <defs>
+    <linearGradient id="background" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512">
+      <stop offset="0" stop-color="#3b3486"/>
+      <stop offset="1" stop-color="#1b1748"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#background)"/>
+  <g transform="translate(0 20)">
+    <rect x="88" y="104" width="264" height="72" rx="18" fill="none" stroke="#ffffff" stroke-width="14"/>
+    <rect x="118" y="133" width="124" height="14" rx="7" fill="#ffffff" fill-opacity="0.55"/>
+    <circle cx="352" cy="104" r="50" fill="url(#background)"/>
+    <circle cx="352" cy="104" r="37" fill="none" stroke="#fbbf24" stroke-width="6"/>
+    <circle cx="352" cy="104" r="22" fill="#fbbf24"/>
+    <path d="M154 232 L184 196 L214 232 Z" fill="#ffffff"/>
+    <rect x="120" y="228" width="304" height="184" rx="30" fill="#ffffff"/>
+    <rect x="152" y="262" width="176" height="20" rx="10" fill="#3b3486"/>
+    <rect x="152" y="300" width="236" height="14" rx="7" fill="#3b3486" fill-opacity="0.35"/>
+    <rect x="152" y="326" width="196" height="14" rx="7" fill="#3b3486" fill-opacity="0.35"/>
+    <circle cx="160" cy="376" r="7" fill="#3b3486"/>
+    <circle cx="182" cy="376" r="7" fill="#3b3486" fill-opacity="0.35"/>
+    <circle cx="204" cy="376" r="7" fill="#3b3486" fill-opacity="0.35"/>
+    <rect x="300" y="360" width="92" height="32" rx="16" fill="#fbbf24"/>
+  </g>
+</svg>

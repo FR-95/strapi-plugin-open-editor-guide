@@ -1,0 +1,13 @@
+// Tour texts are written by admin users and shown to other admin users. Writing HTML strings into the
+// DOM would allow stored XSS, so the plugin builds DOM nodes and sets textContent instead.
+language js
+
+or {
+  `$target.innerHTML = $value`,
+  `$target.outerHTML = $value`,
+  `$target.insertAdjacentHTML($position, $value)`,
+  `document.write($value)`,
+  `document.writeln($value)`
+} as $match where {
+  register_diagnostic(span=$match, message="Do not inject HTML strings into the DOM. Create elements and set textContent instead.")
+}

@@ -23,8 +23,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FR-95/strapi-plugin-open-editor-guide.git",
-    "directory": "packages/strapi-plugin-open-editor-guide"
+    "url": "git+https://github.com/FR-95/strapi-plugin-open-editor-guide.git"
   },
   "type": "commonjs",
   "exports": {
@@ -70,12 +69,17 @@
     "typecheck": "tsc -p admin/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "schema": "vitest run --update --testNamePattern \"matches the published tour.schema.json\""
+    "schema": "vitest run --update --testNamePattern \"matches the published tour.schema.json\"",
+    "lint": "biome check --error-on-warnings .",
+    "lint:fix": "biome check --write .",
+    "pack:check": "node scripts/check-pack.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run verify && npm run pack:check"
   },
   "dependencies": {
     "driver.js": "1.14.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@strapi/design-system": "2.3.1",
     "@strapi/icons": "2.3.1",
     "@strapi/sdk-plugin": "6.1.1",

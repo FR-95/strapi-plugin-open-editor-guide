@@ -1,0 +1,5 @@
+# Reviews for everything; workflows and release configuration are security-relevant.
+*                               @FR-95
+/.github/                       @FR-95
+/scripts/                       @FR-95
+/release-please-config.json     @FR-95
