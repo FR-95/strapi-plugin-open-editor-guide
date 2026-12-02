@@ -1,8 +1,14 @@
+<img src="https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/logo.png" alt="" width="96" align="right">
+
 # Open Editor Guide
 
-Configurable guided tours for editors in the Strapi 5 admin panel, built on [driver.js](https://driverjs.com).
+Guided tours and field hints for editors in the Strapi 5 admin panel, built on [driver.js](https://driverjs.com). Tours are JSON files in your project: versioned, reviewed and deployed with the content types they explain, and built in the admin panel in development mode.
 
-> **Status: not yet published.** The features below are implemented for the first release, 0.1. See the [changelog](CHANGELOG.md) for what is released.
+[![npm](https://img.shields.io/npm/v/strapi-plugin-open-editor-guide)](https://www.npmjs.com/package/strapi-plugin-open-editor-guide)
+[![Strapi](https://img.shields.io/badge/Strapi-5.62%2B-4945ff)](#compatibility)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+![A tour explains the fields of an article step by step; afterwards a field hint explains the URL path](https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/tour.gif)
 
 ## Features
 
@@ -17,13 +23,32 @@ Configurable guided tours for editors in the Strapi 5 admin panel, built on [dri
 - **Checked in CI:** a command checks the tour files against your content types without starting Strapi, names renamed fields and can fix them.
 - **Secure by design:** admin-only API with role-based permissions, files are written only in development mode, tour texts are never rendered as HTML, one runtime dependency (driver.js, without own dependencies).
 
-Next: the Strapi Marketplace and support for AI coding agents. See the [plan](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/docs/PLAN.md).
+Next: support for AI coding agents. See the [plan](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/docs/PLAN.md).
+
+## Screenshots
+
+| A tour step in the edit view                           | Dark mode                                                          |
+| ------------------------------------------------------ | ------------------------------------------------------------------ |
+| ![Tour step highlighting the title field][tour-step]   | ![Tour step on the cover image field in dark mode][tour-step-dark] |
+| **A field hint**                                       | **A use case tour across views**                                   |
+| ![Field hint next to the URL path field][field-hint]   | ![Use case tour step in the list of categories][use-case-tour]     |
+| **The overview for editors**                           | **The builder in Settings**                                        |
+| ![Overview of the tours with their progress][overview] | ![Builder editing the steps of a tour][builder-editor]             |
+
+[tour-step]: https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/tour-step.png
+[tour-step-dark]: https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/tour-step-dark.png
+[field-hint]: https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/field-hint.png
+[use-case-tour]: https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/use-case-tour.png
+[overview]: https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/overview.png
+[builder-editor]: https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/builder-editor.png
 
 ## Compatibility
 
 | Plugin | Strapi          | Node.js |
 | ------ | --------------- | ------- |
 | 0.x    | 5.62.0 or later | 22, 24  |
+
+Changes are listed in the [changelog](CHANGELOG.md).
 
 ## Installation
 
@@ -42,6 +67,19 @@ export default () => ({
 ```
 
 Rebuild the admin panel (`npm run build`) and restart Strapi.
+
+## Getting started
+
+Your first tour, in development mode:
+
+1. Start Strapi with `npm run develop` and sign in as an administrator.
+2. Open Settings > Guided Tours and select New tour. Choose the kind Content type tour and the content type, for example Article.
+3. Select Add steps for the layout fields. Each field of the edit view gets a step with its label as title and its description as text. Remove the steps you do not need, reorder the rest and write the texts. The builder offers English and German; other languages can be added in the file.
+4. Select Preview: the tour runs in the edit view of the content type, without saving.
+5. Select Save. The builder writes `src/open-editor-guide/tours/<id>.json`, and Strapi restarts.
+6. Commit the file and deploy it with your code. Editors see the tour in the edit view and in Guided Tours in the main menu; with Start automatically on the first visit, it opens once for each editor.
+
+Next steps: a [use case tour](#use-case-tours) across several views, [field hints](#field-hints), and [the check in CI](#checking-tours-in-ci). You can also write the files by hand; the [JSON schema](#tour-files) completes and checks them in your code editor.
 
 ## For editors
 
@@ -197,6 +235,8 @@ A file with `"kind": "hints"` holds hints for the edit view of one content type.
 
 ## Builder
 
+![The builder opens a tour, then previews it in the edit view](https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/builder.gif)
+
 Settings > Guided Tours lists all tour files with the problems found while loading them. The button How tours work explains the builder with a short tour.
 
 - **Development mode** (`strapi develop`): create, edit and delete tours. Add steps for the layout fields creates a step for every field of the edit layout without one, titled with its label and explained with its description. Saving writes the file in `src/open-editor-guide/tours/`; Strapi then restarts, as after a change in the Content-Type Builder, and the builder waits for it. Commit the files with your code.
@@ -240,9 +280,19 @@ Settings > Administration panel > Roles > Plugins > Open editor guide:
 | Read                   | Open the builder, see all tours and preview them             |
 | Create, Update, Delete | Create, change and delete tour files (development mode only) |
 
-## Security
+## Data and privacy
 
-Please report vulnerabilities privately, see [SECURITY.md](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/SECURITY.md).
+The plugin collects no usage data and sends no requests outside your Strapi instance. It stores the progress of each admin user (tour, version, status, current step and dismissed hints) in its own content type `plugin::open-editor-guide.progress`, which is hidden in the Content Manager. The entries of a user are deleted with the user.
+
+## Support
+
+- **Questions and bugs:** open an [issue](https://github.com/FR-95/strapi-plugin-open-editor-guide/issues/new/choose). For a bug, include the Strapi and plugin versions, the tour file and the steps to reproduce it.
+- **Ideas:** open a feature request in the same place.
+- **Security:** please report vulnerabilities privately, see [SECURITY.md](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/SECURITY.md).
+
+## Contributing
+
+Pull requests are welcome. Setup, conventions and tests are described in [CONTRIBUTING.md](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/CONTRIBUTING.md).
 
 ## License
 

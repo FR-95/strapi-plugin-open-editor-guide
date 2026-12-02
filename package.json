@@ -1,13 +1,17 @@
 {
   "name": "strapi-plugin-open-editor-guide",
   "version": "0.0.0",
-  "description": "Configurable guided tours for editors in the Strapi 5 admin panel: per content type and per use case, built on driver.js.",
+  "description": "Guided tours and field hints for editors in the Strapi 5 admin panel: per content type and per use case, kept as code, built on driver.js.",
   "keywords": [
     "strapi",
     "strapi-plugin",
     "strapi-5",
     "guided-tour",
+    "product-tour",
     "onboarding",
+    "walkthrough",
+    "hints",
+    "help",
     "editor",
     "driver.js"
   ],
@@ -106,7 +110,7 @@
     "kind": "plugin",
     "name": "open-editor-guide",
     "displayName": "Open Editor Guide",
-    "description": "Configurable guided tours for editors: per content type and per use case."
+    "description": "Guided tours and field hints for editors in the Strapi 5 admin panel, kept as JSON files in your project and built in the admin."
   },
   "publishConfig": {
     "access": "public",
