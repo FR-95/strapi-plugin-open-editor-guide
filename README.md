@@ -8,6 +8,8 @@ Guided tours and field hints for editors in the Strapi 5 admin panel, built on [
 [![Strapi](https://img.shields.io/badge/Strapi-5.62%2B-4945ff)](#compatibility)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+> **Not released yet.** The package is not on npm yet; the first release and its changelog follow.
+
 ![A tour explains the fields of an article step by step; afterwards a field hint explains the URL path](https://raw.githubusercontent.com/FR-95/strapi-plugin-open-editor-guide/main/docs/media/tour.gif)
 
 ## Features
@@ -23,7 +25,7 @@ Guided tours and field hints for editors in the Strapi 5 admin panel, built on [
 - **Checked in CI:** a command checks the tour files against your content types without starting Strapi, names renamed fields and can fix them.
 - **Secure by design:** admin-only API with role-based permissions, files are written only in development mode, tour texts are never rendered as HTML, one runtime dependency (driver.js, without own dependencies).
 
-Next: support for AI coding agents. See the [plan](https://github.com/FR-95/strapi-plugin-open-editor-guide/blob/main/docs/PLAN.md).
+Next: support for AI coding agents, which write tour files and check them with the command-line check.
 
 ## Screenshots
 
